@@ -23,12 +23,12 @@ void vertex() {
 	vec3 origin = MODEL_MATRIX[3].xyz;
 	dryness = texture(variation, origin.xz * 0.01).r;
 	// Мягкое освещение травы: нормаль ближе к вертикали
-	NORMAL = normalize(mix(NORMAL, vec3(0.0, 1.0, 0.0), 0.7));
+	NORMAL = normalize(mix(NORMAL, vec3(0.0, 1.0, 0.0), 0.7) + vec3(0.0, 0.05, 0.0));
 }
 
 void fragment() {
 	vec3 tipc = mix(tip_color, dry_color, smoothstep(0.55, 0.8, dryness));
-	ALBEDO = mix(base_color, tipc, pow(tip, 0.8));
+	ALBEDO = mix(base_color, tipc, pow(clamp(tip, 0.0, 1.0), 0.8));
 	ROUGHNESS = 0.7;
 	SPECULAR = 0.12;
 	BACKLIGHT = vec3(0.18, 0.24, 0.06) * tip;

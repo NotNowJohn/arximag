@@ -79,7 +79,7 @@ void fragment() {
 
 	// Скала triplanar
 	vec3 bw = pow(abs(wnorm), vec3(4.0));
-	bw /= (bw.x + bw.y + bw.z);
+	bw /= max(bw.x + bw.y + bw.z, 1e-4);
 	vec3 rp = wpos * rock_scale;
 	vec3 r_alb = texture(rock_albedo, rp.zy).rgb * bw.x + texture(rock_albedo, rp.xz).rgb * bw.y + texture(rock_albedo, rp.xy).rgb * bw.z;
 	vec3 r_arm = texture(rock_arm, rp.zy).rgb * bw.x + texture(rock_arm, rp.xz).rgb * bw.y + texture(rock_arm, rp.xy).rgb * bw.z;
@@ -92,7 +92,10 @@ void fragment() {
 	arm += r_arm * w_rock;
 	// Возмущаем геометрическую нормаль в мировом пространстве (у меша нет касательных).
 	vec3 off = vec3(t_flat.x, 0.0, t_flat.y) * (1.0 - w_rock) + r_off * w_rock;
-	vec3 n_world = normalize(wnorm + off * 0.9);
+	// Защита от NaN: возмущённая нормаль всегда сохраняет составляющую вдоль геометрической.
+	vec3 nn = wnorm + off * 0.9;
+	nn += wnorm * max(0.0, 0.35 - dot(nn, wnorm));
+	vec3 n_world = normalize(nn);
 
 	// Цветовой шум: живая неоднородность травы на расстоянии
 	// Дальний план: крупная выборка травы гасит «клетку» повторов

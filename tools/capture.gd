@@ -27,6 +27,16 @@ func _run() -> void:
 	root.add_child(scene)
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 
+	if _args.has("noglow"):
+		for we: WorldEnvironment in scene.find_children("*", "WorldEnvironment", true, false):
+			we.environment.glow_enabled = false
+	if _args.has("hide"):
+		for path in String(_args["hide"]).split(","):
+			var n := scene.get_node_or_null(path)
+			if n:
+				n.visible = false
+				n.process_mode = Node.PROCESS_MODE_DISABLED
+
 	var dn := scene.get_node_or_null("DayNight")
 	if dn and _args.has("time"):
 		dn.time_of_day = float(_args["time"])

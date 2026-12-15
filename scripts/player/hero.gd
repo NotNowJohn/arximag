@@ -223,9 +223,18 @@ func _physics_process(delta: float) -> void:
 			var target_h := wish.normalized() * sp * amount
 			velocity.x = move_toward(velocity.x, target_h.x, 6.0 * delta)
 			velocity.z = move_toward(velocity.z, target_h.z, 6.0 * delta)
-			# Плавучесть: держим ступни на глубине swim_depth под поверхностью.
-			var want_y := water_level - swim_depth
-			velocity.y = lerpf(velocity.y, (want_y - global_position.y) * 4.0, 1.0 - exp(-6.0 * delta))
+			# Ныряние: C — вниз, Пробел — вверх; без нажатий всплываем к поверхности.
+			var want_vy := 0.0
+			if input_enabled and Input.is_action_pressed("crouch"):
+				want_vy = -2.2
+			elif input_enabled and Input.is_action_pressed("jump"):
+				want_vy = 2.2
+			else:
+				var want_y := water_level - swim_depth
+				want_vy = clampf((want_y - global_position.y) * 2.0, -1.5, 1.2)
+			velocity.y = lerpf(velocity.y, want_vy, 1.0 - exp(-5.0 * delta))
+			if global_position.y > water_level - swim_depth + 0.05:
+				velocity.y = minf(velocity.y, 0.0)
 			_travel("loco")
 		State.AIR:
 			air_time += delta

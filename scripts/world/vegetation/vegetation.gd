@@ -52,47 +52,62 @@ func _prepare_types() -> void:
 		for k in (t["mats"] as Array).size():
 			(t["mesh"] as ArrayMesh).surface_set_material(k, t["mats"][k])
 	for id in ["shrub_02", "fern_02", "rock_moss_set_01", "boulder_01", "namaqualand_boulder_02", "dead_tree_trunk"]:
-		var m := _merge_scene(MODELS % [id, id])
-		if m:
-			_types[id] = {"mesh": m, "mats": []}
+		var im := _import_scene(MODELS % [id, id])
+		if im == null:
+			continue
+		# Сканы Poly Haven очень детальные (куст — 27 тыс. треугольников). MultiMesh выбирает
+		# детализацию на весь участок сразу, поэтому готовим облегчённые версии заранее.
+		_types[id] = {"mesh": _lod_variant(im, 0.15), "mats": []}
+		_types[id + "_far"] = {"mesh": _lod_variant(im, 0.03), "mats": []}
 
 
-## Сливает все меши glTF-сцены в один (с материалами и уровнями детализации).
-func _merge_scene(path: String) -> Mesh:
+## Загружает glTF-сцену и сливает её меши в один ImporterMesh с уровнями детализации.
+func _import_scene(path: String) -> ImporterMesh:
 	var packed: PackedScene = load(path)
 	if packed == null:
 		push_warning("Vegetation: нет модели %s (запустите tools/fetch_assets.py)" % path)
 		return null
 	var scene: Node3D = packed.instantiate()
-	var mis := scene.find_children("*", "MeshInstance3D", true, false)
-	var result: Mesh
-	if mis.size() == 1 and _rel_xform(mis[0], scene).is_equal_approx(Transform3D.IDENTITY):
-		result = (mis[0] as MeshInstance3D).mesh
-	else:
-		var im := ImporterMesh.new()
-		for mi: MeshInstance3D in mis:
-			var xf := _rel_xform(mi, scene)
-			for s in mi.mesh.get_surface_count():
-				var arr := mi.mesh.surface_get_arrays(s)
-				var v: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
-				for k in v.size(): v[k] = xf * v[k]
-				arr[Mesh.ARRAY_VERTEX] = v
-				if arr[Mesh.ARRAY_NORMAL] != null:
-					var nn: PackedVector3Array = arr[Mesh.ARRAY_NORMAL]
-					for k in nn.size(): nn[k] = (xf.basis * nn[k]).normalized()
-					arr[Mesh.ARRAY_NORMAL] = nn
-				if arr[Mesh.ARRAY_TANGENT] != null:
-					var tg: PackedFloat32Array = arr[Mesh.ARRAY_TANGENT]
-					for k in range(0, tg.size(), 4):
-						var t := (xf.basis * Vector3(tg[k], tg[k + 1], tg[k + 2])).normalized()
-						tg[k] = t.x; tg[k + 1] = t.y; tg[k + 2] = t.z
-					arr[Mesh.ARRAY_TANGENT] = tg
-				arr[Mesh.ARRAY_INDEX] = mi.mesh.surface_get_arrays(s)[Mesh.ARRAY_INDEX]
-				im.add_surface(Mesh.PRIMITIVE_TRIANGLES, arr, [], {}, mi.mesh.surface_get_material(s))
-		im.generate_lods(25.0, 60.0, [])
-		result = im.get_mesh()
+	var im := ImporterMesh.new()
+	for mi: MeshInstance3D in scene.find_children("*", "MeshInstance3D", true, false):
+		var xf := _rel_xform(mi, scene)
+		for s in mi.mesh.get_surface_count():
+			var arr := mi.mesh.surface_get_arrays(s)
+			var v: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
+			for k in v.size(): v[k] = xf * v[k]
+			arr[Mesh.ARRAY_VERTEX] = v
+			if arr[Mesh.ARRAY_NORMAL] != null:
+				var nn: PackedVector3Array = arr[Mesh.ARRAY_NORMAL]
+				for k in nn.size(): nn[k] = (xf.basis * nn[k]).normalized()
+				arr[Mesh.ARRAY_NORMAL] = nn
+			if arr[Mesh.ARRAY_TANGENT] != null:
+				var tg: PackedFloat32Array = arr[Mesh.ARRAY_TANGENT]
+				for k in range(0, tg.size(), 4):
+					var t := (xf.basis * Vector3(tg[k], tg[k + 1], tg[k + 2])).normalized()
+					tg[k] = t.x; tg[k + 1] = t.y; tg[k + 2] = t.z
+				arr[Mesh.ARRAY_TANGENT] = tg
+			im.add_surface(Mesh.PRIMITIVE_TRIANGLES, arr, [], {}, mi.mesh.surface_get_material(s))
 	scene.free()
-	return result
+	im.generate_lods(25.0, 60.0, [])
+	return im
+
+
+## Меш из того уровня детализации, где треугольников ≈ ratio от исходного.
+func _lod_variant(im: ImporterMesh, ratio: float) -> ArrayMesh:
+	var out := ArrayMesh.new()
+	for s in im.get_surface_count():
+		var arr := im.get_surface_arrays(s)
+		var full: PackedInt32Array = arr[Mesh.ARRAY_INDEX]
+		var best := full
+		for l in im.get_surface_lod_count(s):
+			var idx := im.get_surface_lod_indices(s, l)
+			best = idx
+			if idx.size() <= full.size() * ratio:
+				break
+		arr[Mesh.ARRAY_INDEX] = best
+		out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
+		out.surface_set_material(s, im.get_surface_material(s))
+	return out
 
 
 func _rel_xform(node: Node3D, root: Node3D) -> Transform3D:
@@ -143,7 +158,9 @@ func _populate_chunk(ci: int, cj: int, n: int) -> void:
 		if rng.randf() > smoothstep(0.35, 0.6, forest) * 0.7 + 0.05:
 			continue
 		var id := "fern_02" if rng.randf() < 0.6 else "shrub_02"
-		_add(buckets, id, _xform(p, info["h"] - 0.05, rng.randf_range(0.7, 1.4), rng, info["n"]))
+		var xf := _xform(p, info["h"] - 0.05, rng.randf_range(0.7, 1.4), rng, info["n"])
+		_add(buckets, id, xf)
+		_add(buckets, id + "_far", xf)
 		prop_count += 1
 
 	for k in 8:  # камни на склонах
@@ -153,14 +170,18 @@ func _populate_chunk(ci: int, cj: int, n: int) -> void:
 			continue
 		var r := rng.randf()
 		var id := "rock_moss_set_01" if r < 0.45 else ("boulder_01" if r < 0.75 else "namaqualand_boulder_02")
-		_add(buckets, id, _xform(p, info["h"] - 0.3, rng.randf_range(0.8, 2.2), rng, info["n"]))
+		var xf := _xform(p, info["h"] - 0.3, rng.randf_range(0.8, 2.2), rng, info["n"])
+		_add(buckets, id, xf)
+		_add(buckets, id + "_far", xf)
 		prop_count += 1
 
 	if rng.randf() < 0.35:  # упавшее бревно
 		var p := Vector2(x0 + rng.randf() * CHUNK, z0 + rng.randf() * CHUNK)
 		var info := _site(p)
 		if not info.is_empty() and info["slope"] < 0.25:
-			_add(buckets, "dead_tree_trunk", _xform(p, info["h"] + 0.05, rng.randf_range(0.9, 1.3), rng, info["n"]))
+			var xf := _xform(p, info["h"] + 0.05, rng.randf_range(0.9, 1.3), rng, info["n"])
+			_add(buckets, "dead_tree_trunk", xf)
+			_add(buckets, "dead_tree_trunk_far", xf)
 			prop_count += 1
 
 	for id: String in buckets:
@@ -248,9 +269,14 @@ func _emit(id: String, xfs: Array, center: Vector3) -> void:
 		mmi.visibility_range_begin = tree_near if far else 0.0
 		mmi.visibility_range_end = tree_far if far else tree_near
 		mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF if far else GeometryInstance3D.SHADOW_CASTING_SETTING_ON
-	elif id in ["fern_02", "shrub_02"]:
-		mmi.visibility_range_end = small_far
+	elif id.begins_with("fern_02") or id.begins_with("shrub_02"):
+		var far := id.ends_with("_far")
+		mmi.visibility_range_begin = 50.0 if far else 0.0
+		mmi.visibility_range_end = small_far if far else 50.0
 		mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	else:
-		mmi.visibility_range_end = rock_far
+		var far := id.ends_with("_far")
+		mmi.visibility_range_begin = 90.0 if far else 0.0
+		mmi.visibility_range_end = rock_far if far else 90.0
+		mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF if far else GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 	add_child(mmi)

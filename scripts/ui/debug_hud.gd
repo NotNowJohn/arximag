@@ -23,6 +23,9 @@ func _process(_delta: float) -> void:
 	if player and player.has_method("state_name"):
 		var v: Vector3 = player.velocity
 		st = "Состояние: %s · скорость %.1f м/с\n" % [player.state_name(), Vector2(v.x, v.z).length()]
+	st += "Кадр: %.1f млн треугольников, %d вызовов отрисовки\n" % [
+		RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME) / 1e6,
+		RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME)]
 	if day_night and day_night.has_method("clock_text"):
 		st += "Время: %s  ([ и ] — час назад/вперёд)\n" % day_night.clock_text()
 	label.text = "Arximag · этап 2\nFPS: %d\nGPU: %s\nПозиция: %.1f, %.1f, %.1f\n%s\nWASD — движение · Shift — спринт · Ctrl — шаг · Пробел — прыжок\nМышь — камера · Esc — освободить курсор · F11 — полный экран · F3 — скрыть" % [
