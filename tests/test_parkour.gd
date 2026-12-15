@@ -96,6 +96,28 @@ func _run() -> void:
 	check(hung2 and hero.state != Hero.State.HANG, "C — отпустил уступ (состояние %s)" % Hero.State.keys()[hero.state])
 	await frames(60)
 
+	# 3б. Зацеп с зажатой W: герой должен висеть, а не сразу подниматься
+	await place(Vector3(0, 0.1, -5))
+	var hung3 := await hold_until(["move_forward", "sprint"], Hero.State.HANG, 150)
+	Input.action_release("sprint")
+	await frames(40)  # W всё ещё зажата
+	check(hung3 and hero.state == Hero.State.HANG, "с зажатой W после зацепа — висит (состояние %s)" % Hero.State.keys()[hero.state])
+	Input.action_release("move_forward")
+	await frames(5)
+	var up2 := await hold_until(["move_forward"], Hero.State.CLIMB_UP, 30)
+	release_all()
+	check(up2, "отпустил и снова нажал W — поднимается")
+	await frames(150)
+	# S — отпустить уступ
+	await place(Vector3(0, 0.1, -5))
+	await hold_until(["move_forward", "sprint"], Hero.State.HANG, 150)
+	release_all()
+	await frames(5)
+	await tap("move_back")
+	await frames(3)
+	check(hero.state != Hero.State.HANG, "S — отпустил уступ")
+	await frames(60)
+
 	# 4. Башня 12 м (южная грань z = -17.5): по стене вверх до края и наверх
 	await place(Vector3(-14, 0.1, -13))
 	var on_wall := await hold_until(["move_forward", "sprint"], Hero.State.WALL_CLIMB, 150)

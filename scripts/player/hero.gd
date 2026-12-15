@@ -80,6 +80,8 @@ var _move_start := Vector3.ZERO
 var _move_scale := Vector3.ONE
 var _move_basis := Basis()
 var _move_end_speed := 0.0
+## После зацепа держим вис, пока игрок не отпустит «вперёд» (иначе зажатая W сразу поднимает наверх).
+var _hang_lock := false
 var _underwater_fx: ColorRect
 var _base_fog_density := -1.0
 
@@ -371,6 +373,8 @@ func _start_hang(p: Dictionary) -> void:
 	_face_wall(n)
 	global_position = Vector3(w.x, (p["ledge_y"] as float) - hang_drop, w.z) + n * wall_gap
 	velocity = Vector3.ZERO
+	# С края стены (лезли вверх) — продолжаем подъём без остановки; после прыжка/разбега — висим.
+	_hang_lock = state != State.WALL_CLIMB
 	_set_state(State.HANG)
 	_travel("hang")
 
@@ -436,10 +440,12 @@ func _parkour_physics(input: Vector2, delta: float) -> void:
 	var right := (-n).cross(Vector3.UP).normalized()
 	match state:
 		State.HANG:
-			if input_enabled and (Input.is_action_just_pressed("crouch")):
+			if input_enabled and (Input.is_action_just_pressed("crouch") or Input.is_action_just_pressed("move_back")):
 				_drop_from_wall()
 				return
-			if input_enabled and (input.y < -0.5 or Input.is_action_just_pressed("jump")):
+			if _hang_lock and input.y > -0.3:
+				_hang_lock = false
+			if input_enabled and ((input.y < -0.5 and not _hang_lock) or Input.is_action_just_pressed("jump")):
 				_start_climb_up()
 				if state == State.CLIMB_UP:
 					return
