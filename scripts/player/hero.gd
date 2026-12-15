@@ -1,7 +1,7 @@
 class_name Hero
 extends CharacterBody3D
 ## Герой: движение от третьего лица в духе AC, прыжки, падения, приземления, кувырок.
-## Анимационный граф собирается в коде (см. _build_animation_tree), анимации — AnimCatalog.
+## Анимационный граф собирается в коде (см. _build_animation_tree), анимации — Catalog.
 
 enum State { GROUND, AIR, LANDING, ROLL, SWIM, HANG, CLIMB_UP, WALL_CLIMB, VAULT }
 
@@ -45,6 +45,10 @@ const SCRIPTED_SPEED := {"climb_up": 1.8, "vault": 1.3}
 @export var camera_smoothing := 18.0
 @export var base_fov := 70.0
 @export var sprint_fov := 77.0
+
+## Подключаем напрямую: так скрипт работает даже без обновлённого кэша классов Godot.
+const Sensor := preload("res://scripts/player/parkour_sensor.gd")
+const Catalog := preload("res://scripts/player/anim_catalog.gd")
 
 const ANIM_SPEEDS := {"idle": 0.0, "walk": 1.5, "run": 3.8, "sprint": 6.0}
 
@@ -114,7 +118,7 @@ func _fix_materials(root: Node) -> void:
 
 
 func _build_animation_tree() -> void:
-	anim_tree.add_animation_library("", AnimCatalog.build_library())
+	anim_tree.add_animation_library("", Catalog.build_library())
 	anim_tree.root_node = anim_tree.get_path_to(model)
 
 	var sm := AnimationNodeStateMachine.new()
@@ -139,7 +143,7 @@ func _build_animation_tree() -> void:
 		node.animation = n
 		if SCRIPTED_SPEED.has(n):
 			node.use_custom_timeline = true
-			node.timeline_length = AnimCatalog.anim_length(n) / SCRIPTED_SPEED[n]
+			node.timeline_length = Catalog.anim_length(n) / SCRIPTED_SPEED[n]
 			node.stretch_time_scale = true
 			node.loop_mode = Animation.LOOP_NONE
 		sm.add_node(n, node)
@@ -325,7 +329,7 @@ func _physics_process(delta: float) -> void:
 # ------------------------------------------------------------------ паркур
 
 func _try_parkour(dir: Vector3) -> bool:
-	var p := ParkourSensor.probe(self, global_position, dir)
+	var p := Sensor.probe(self, global_position, dir)
 	if p.is_empty():
 		return false
 	if p.has("height"):
@@ -343,7 +347,7 @@ func _try_parkour(dir: Vector3) -> bool:
 
 
 func _try_grab_from_air(dir: Vector3) -> bool:
-	var p := ParkourSensor.probe(self, global_position, dir, 0.8)
+	var p := Sensor.probe(self, global_position, dir, 0.8)
 	if p.is_empty() or not p["climbable"]:
 		return false
 	if p.has("height"):
@@ -388,7 +392,7 @@ func _start_scripted(anim_name: String, end: Vector3, new_state: State, end_spee
 	_move_t = 0.0
 	_move_start = global_position
 	_move_basis = model.global_basis.orthonormalized()
-	var total := AnimCatalog.root_offset(anim_name, AnimCatalog.anim_length(anim_name))
+	var total := Catalog.root_offset(anim_name, Catalog.anim_length(anim_name))
 	var want := _move_basis.inverse() * (end - global_position)
 	_move_scale = Vector3(0.0,
 		want.y / total.y if absf(total.y) > 0.05 else 0.0,
@@ -415,7 +419,7 @@ func _start_climb_up() -> void:
 	var n: Vector3 = _ledge["normal"]
 	var top: Vector3 = _ledge["top"]
 	var end := Vector3(top.x, top.y, top.z) - n * 0.35
-	if not ParkourSensor.has_room(self, end):
+	if not Sensor.has_room(self, end):
 		return
 	_start_scripted("climb_up", end, State.CLIMB_UP)
 
@@ -443,7 +447,7 @@ func _parkour_physics(input: Vector2, delta: float) -> void:
 				var step := right * signf(input.x) * shimmy_speed * delta
 				var feet := global_position + step
 				# Ищем продолжение уступа на уровне рук.
-				var p := ParkourSensor.probe(self, feet + Vector3(0, hang_drop - 1.9, 0), -n, wall_gap + 0.5, 2.2)
+				var p := Sensor.probe(self, feet + Vector3(0, hang_drop - 1.9, 0), -n, wall_gap + 0.5, 2.2)
 				if not p.is_empty() and p.has("ledge_y") and absf((p["ledge_y"] as float) - (_ledge["ledge_y"] as float)) < 0.4:
 					_ledge = p
 					var w: Vector3 = p["wall"]
@@ -465,7 +469,7 @@ func _parkour_physics(input: Vector2, delta: float) -> void:
 				return
 			var move := Vector3.UP * (-input.y) * wall_climb_speed + right * input.x * wall_side_speed
 			var next := global_position + move * delta
-			var p := ParkourSensor.probe(self, next, -n, wall_gap + 0.6, 2.4)
+			var p := Sensor.probe(self, next, -n, wall_gap + 0.6, 2.4)
 			if p.is_empty():
 				# Стена кончилась сбоку или снизу — отпускаем.
 				_drop_from_wall(0.5)
@@ -481,8 +485,8 @@ func _parkour_physics(input: Vector2, delta: float) -> void:
 				_set_state(State.GROUND)
 		State.CLIMB_UP, State.VAULT:
 			_move_t += delta * SCRIPTED_SPEED.get(_move_anim, 1.0)
-			var length := AnimCatalog.anim_length(_move_anim)
-			var o := AnimCatalog.root_offset(_move_anim, _move_t)
+			var length := Catalog.anim_length(_move_anim)
+			var o := Catalog.root_offset(_move_anim, _move_t)
 			global_position = _move_start + _move_basis * Vector3(o.x * _move_scale.x, o.y * _move_scale.y, o.z * _move_scale.z)
 			if _move_t >= length:
 				var fwd := -visual.global_basis.z
