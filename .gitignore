@@ -1,0 +1,14 @@
+# Godot
+.godot/
+*.translation
+export_credentials.cfg
+
+# Сборки
+build/
+
+# Бесплатные ассеты скачиваются скриптом tools/fetch_assets.py
+assets/external/*
+!assets/external/.gitkeep
+
+# Снимки экрана для проверки
+shots/

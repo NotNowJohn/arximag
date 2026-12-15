@@ -1,0 +1,13 @@
+{
+  "_comment": "Бесплатные CC0-ассеты, которые скачивает tools/fetch_assets.py в assets/external/. Сами файлы в git не хранятся.",
+  "polyhaven": {
+    "textures": [
+      { "id": "forest_ground_04", "res": "2k" },
+      { "id": "rock_face_03", "res": "2k" }
+    ],
+    "hdris": [
+      { "id": "kloofendal_48d_partly_cloudy_puresky", "res": "2k" }
+    ],
+    "models": []
+  }
+}

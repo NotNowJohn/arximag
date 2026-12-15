@@ -1,0 +1,79 @@
+[gd_scene format=3]
+
+[ext_resource type="Texture2D" path="res://assets/external/textures/forest_ground_04/forest_ground_04_diff_2k.jpg" id="g_d"]
+[ext_resource type="Texture2D" path="res://assets/external/textures/forest_ground_04/forest_ground_04_nor_gl_2k.jpg" id="g_n"]
+[ext_resource type="Texture2D" path="res://assets/external/textures/forest_ground_04/forest_ground_04_arm_2k.jpg" id="g_a"]
+[ext_resource type="Texture2D" path="res://assets/external/textures/forest_ground_04/forest_ground_04_disp_2k.png" id="g_h"]
+[ext_resource type="Texture2D" path="res://assets/external/textures/rock_face_03/rock_face_03_diff_2k.jpg" id="r_d"]
+[ext_resource type="Texture2D" path="res://assets/external/textures/rock_face_03/rock_face_03_nor_gl_2k.jpg" id="r_n"]
+[ext_resource type="Texture2D" path="res://assets/external/textures/rock_face_03/rock_face_03_arm_2k.jpg" id="r_a"]
+[ext_resource type="Texture2D" path="res://assets/external/hdris/kloofendal_48d_partly_cloudy_puresky_2k.hdr" id="hdri"]
+
+[sub_resource type="PanoramaSkyMaterial" id="sky_mat"]
+panorama = ExtResource("hdri")
+
+[sub_resource type="Sky" id="sky"]
+sky_material = SubResource("sky_mat")
+
+[sub_resource type="Environment" id="env"]
+background_mode = 2
+sky = SubResource("sky")
+ambient_light_source = 3
+reflected_light_source = 2
+tonemap_mode = 4
+ssao_enabled = true
+sdfgi_enabled = true
+glow_enabled = true
+
+[sub_resource type="ORMMaterial3D" id="ground"]
+albedo_texture = ExtResource("g_d")
+normal_enabled = true
+normal_texture = ExtResource("g_n")
+orm_texture = ExtResource("g_a")
+heightmap_enabled = true
+heightmap_scale = 3.0
+heightmap_deep_parallax = true
+heightmap_texture = ExtResource("g_h")
+uv1_scale = Vector3(12, 12, 12)
+
+[sub_resource type="ORMMaterial3D" id="rock"]
+albedo_texture = ExtResource("r_d")
+normal_enabled = true
+normal_texture = ExtResource("r_n")
+orm_texture = ExtResource("r_a")
+uv1_triplanar = true
+uv1_scale = Vector3(0.35, 0.35, 0.35)
+
+[sub_resource type="PlaneMesh" id="plane"]
+size = Vector2(40, 40)
+
+[node name="MaterialTest" type="Node3D"]
+
+[node name="WorldEnvironment" type="WorldEnvironment" parent="."]
+environment = SubResource("env")
+
+[node name="Sun" type="DirectionalLight3D" parent="."]
+transform = Transform3D(0.766, -0.413, 0.492, 0, 0.766, 0.643, -0.643, -0.492, 0.587, 0, 10, 0)
+light_energy = 1.3
+shadow_enabled = true
+
+[node name="Ground" type="MeshInstance3D" parent="."]
+mesh = SubResource("plane")
+surface_material_override/0 = SubResource("ground")
+
+[node name="Rock1" type="CSGBox3D" parent="."]
+transform = Transform3D(0.94, 0, 0.34, 0, 1, 0, -0.34, 0, 0.94, -3, 1.2, -6)
+size = Vector3(4, 2.6, 3)
+material = SubResource("rock")
+
+[node name="Rock2" type="CSGSphere3D" parent="."]
+transform = Transform3D(1.6, 0, 0, 0, 1, 0, 0, 0, 1.3, 3, 0.3, -4)
+radius = 1.2
+radial_segments = 24
+rings = 12
+material = SubResource("rock")
+
+[node name="Rock3" type="CSGBox3D" parent="."]
+transform = Transform3D(0.7, 0, -0.71, 0.1, 0.99, 0.1, 0.7, -0.14, 0.7, 6, 2.5, -12)
+size = Vector3(5, 5, 5)
+material = SubResource("rock")

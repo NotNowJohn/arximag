@@ -1,0 +1,37 @@
+; Engine configuration file.
+; Godot 4.8 — открывайте проект в редакторе той же версии.
+
+config_version=5
+
+[application]
+
+config/name="Arximag"
+config/description="Открытый мир от третьего лица: маг четырёх стихий."
+run/main_scene="res://scenes/main.tscn"
+config/features=PackedStringArray("4.8", "Forward Plus")
+config/icon="res://icon.svg"
+
+[autoload]
+
+Bootstrap="*res://scripts/core/bootstrap.gd"
+
+[display]
+
+window/size/viewport_width=1920
+window/size/viewport_height=1080
+window/size/mode=2
+window/vsync/vsync_mode=1
+
+[physics]
+
+common/physics_interpolation=true
+3d/physics_engine="Jolt Physics"
+
+[rendering]
+
+renderer/rendering_method="forward_plus"
+anti_aliasing/quality/screen_space_aa=1
+anti_aliasing/quality/use_taa=true
+textures/default_filters/anisotropic_filtering_level=4
+lights_and_shadows/directional_shadow/size=8192
+lights_and_shadows/directional_shadow/soft_shadow_filter_quality=3

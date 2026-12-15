@@ -1,0 +1,161 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://scenes/player/player_placeholder.tscn" id="1_player"]
+[ext_resource type="Script" path="res://scripts/world/day_night.gd" id="2_daynight"]
+[ext_resource type="Script" path="res://scripts/ui/debug_hud.gd" id="3_hud"]
+[ext_resource type="Shader" path="res://shaders/proto_grid.gdshader" id="4_grid"]
+
+[sub_resource type="ProceduralSkyMaterial" id="sky_mat"]
+sky_top_color = Color(0.22, 0.42, 0.78, 1)
+sky_horizon_color = Color(0.68, 0.76, 0.86, 1)
+ground_bottom_color = Color(0.18, 0.18, 0.2, 1)
+ground_horizon_color = Color(0.68, 0.76, 0.86, 1)
+
+[sub_resource type="Sky" id="sky"]
+sky_material = SubResource("sky_mat")
+
+[sub_resource type="Environment" id="env"]
+background_mode = 2
+sky = SubResource("sky")
+ambient_light_source = 3
+reflected_light_source = 2
+tonemap_mode = 4
+ssao_enabled = true
+sdfgi_enabled = true
+glow_enabled = true
+volumetric_fog_enabled = true
+volumetric_fog_density = 0.005
+
+[sub_resource type="ShaderMaterial" id="grid_ground"]
+render_priority = 0
+shader = ExtResource("4_grid")
+
+[sub_resource type="ShaderMaterial" id="grid_light"]
+render_priority = 0
+shader = ExtResource("4_grid")
+shader_parameter/base_color = Color(0.62, 0.58, 0.52, 1)
+
+[sub_resource type="PlaneMesh" id="ground_mesh"]
+size = Vector2(400, 400)
+
+[sub_resource type="BoxShape3D" id="ground_shape"]
+size = Vector3(400, 1, 400)
+
+[node name="Main" type="Node3D"]
+
+[node name="WorldEnvironment" type="WorldEnvironment" parent="."]
+environment = SubResource("env")
+
+[node name="Sun" type="DirectionalLight3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 0.5, 0.866, 0, -0.866, 0.5, 0, 20, 0)
+shadow_enabled = true
+directional_shadow_max_distance = 150.0
+
+[node name="DayNight" type="Node3D" parent="." node_paths=PackedStringArray("sun", "environment")]
+script = ExtResource("2_daynight")
+sun = NodePath("../Sun")
+environment = NodePath("../WorldEnvironment")
+
+[node name="Ground" type="StaticBody3D" parent="."]
+
+[node name="Mesh" type="MeshInstance3D" parent="Ground"]
+mesh = SubResource("ground_mesh")
+surface_material_override/0 = SubResource("grid_ground")
+
+[node name="Shape" type="CollisionShape3D" parent="Ground"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.5, 0)
+shape = SubResource("ground_shape")
+
+[node name="Blocks" type="Node3D" parent="."]
+
+[node name="Wall_low" type="CSGBox3D" parent="Blocks"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -6, 0.6, -6)
+use_collision = true
+size = Vector3(4, 1.2, 0.6)
+material = SubResource("grid_light")
+
+[node name="Wall_mid" type="CSGBox3D" parent="Blocks"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.25, -10)
+use_collision = true
+size = Vector3(6, 2.5, 0.6)
+material = SubResource("grid_light")
+
+[node name="Steps_1" type="CSGBox3D" parent="Blocks"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 8, 0.4, -4)
+use_collision = true
+size = Vector3(2, 0.8, 2)
+material = SubResource("grid_light")
+
+[node name="Steps_2" type="CSGBox3D" parent="Blocks"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 8, 0.8, -6)
+use_collision = true
+size = Vector3(2, 1.6, 2)
+material = SubResource("grid_light")
+
+[node name="Steps_3" type="CSGBox3D" parent="Blocks"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 8, 1.2, -8)
+use_collision = true
+size = Vector3(2, 2.4, 2)
+material = SubResource("grid_light")
+
+[node name="Steps_4" type="CSGBox3D" parent="Blocks"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 8, 1.6, -10)
+use_collision = true
+size = Vector3(2, 3.2, 2)
+material = SubResource("grid_light")
+
+[node name="Roof" type="CSGBox3D" parent="Blocks"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 8, 3.4, -16)
+use_collision = true
+size = Vector3(8, 0.4, 8)
+material = SubResource("grid_light")
+
+[node name="House" type="CSGBox3D" parent="Blocks"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 8, 1.6, -16)
+use_collision = true
+size = Vector3(6, 3.2, 6)
+material = SubResource("grid_light")
+
+[node name="Tower" type="CSGBox3D" parent="Blocks"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -14, 6, -20)
+use_collision = true
+size = Vector3(5, 12, 5)
+material = SubResource("grid_light")
+
+[node name="Pillar_1" type="CSGBox3D" parent="Blocks"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -4, 2, -22)
+use_collision = true
+size = Vector3(1, 4, 1)
+material = SubResource("grid_light")
+
+[node name="Pillar_2" type="CSGBox3D" parent="Blocks"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2, -22)
+use_collision = true
+size = Vector3(1, 4, 1)
+material = SubResource("grid_light")
+
+[node name="Pillar_3" type="CSGBox3D" parent="Blocks"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4, 2, -22)
+use_collision = true
+size = Vector3(1, 4, 1)
+material = SubResource("grid_light")
+
+[node name="Ramp_base" type="CSGBox3D" parent="Blocks"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 16, 0.5, 4)
+use_collision = true
+size = Vector3(6, 1, 10)
+material = SubResource("grid_light")
+
+[node name="Player" parent="." instance=ExtResource("1_player")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.1, 8)
+
+[node name="DebugHUD" type="CanvasLayer" parent="." node_paths=PackedStringArray("player")]
+script = ExtResource("3_hud")
+player = NodePath("../Player")
+
+[node name="Label" type="Label" parent="DebugHUD"]
+offset_left = 16.0
+offset_top = 12.0
+theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
+theme_override_constants/outline_size = 5
+theme_override_font_sizes/font_size = 16
