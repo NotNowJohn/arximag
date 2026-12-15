@@ -26,7 +26,7 @@ func hspeed() -> float:
 
 
 func _run() -> void:
-	var scene: Node = (load("res://scenes/main.tscn") as PackedScene).instantiate()
+	var scene: Node = (load("res://scenes/tests/playground.tscn") as PackedScene).instantiate()
 	root.add_child(scene)
 	hero = scene.get_node("Hero")
 	await frames(30)

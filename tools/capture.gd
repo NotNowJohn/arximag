@@ -1,7 +1,7 @@
 extends SceneTree
 ## Делает снимок сцены без участия человека (для проверки графики в CI/облаке).
 ## Пример:
-##   godot --path . -s res://tools/capture.gd -- --scene res://scenes/main.tscn \
+##   godot --path . -s res://tools/capture.gd -- --scene res://scenes/tests/playground.tscn \
 ##         --out shots/main.png --frames 90 --time 0.4 --cam "x,y,z,yaw,pitch"
 
 var _args := {}
@@ -19,7 +19,7 @@ func _initialize() -> void:
 
 
 func _run() -> void:
-	var scene_path: String = _args.get("scene", "res://scenes/main.tscn")
+	var scene_path: String = _args.get("scene", "res://scenes/world/world.tscn")
 	var out: String = _args.get("out", "shots/capture.png")
 	var frames := int(_args.get("frames", "90"))
 	var packed: PackedScene = load(scene_path)

@@ -1,0 +1,69 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/world/world.gd" id="1_world"]
+[ext_resource type="Script" path="res://scripts/world/terrain/world_terrain.gd" id="2_terrain"]
+[ext_resource type="Material" path="res://materials/terrain.tres" id="3_mat"]
+[ext_resource type="PackedScene" path="res://scenes/player/hero.tscn" id="4_hero"]
+[ext_resource type="Script" path="res://scripts/world/day_night.gd" id="5_daynight"]
+[ext_resource type="Script" path="res://scripts/ui/debug_hud.gd" id="6_hud"]
+
+[sub_resource type="ProceduralSkyMaterial" id="sky_mat"]
+sky_top_color = Color(0.22, 0.42, 0.78, 1)
+sky_horizon_color = Color(0.68, 0.76, 0.86, 1)
+ground_bottom_color = Color(0.18, 0.18, 0.2, 1)
+ground_horizon_color = Color(0.68, 0.76, 0.86, 1)
+
+[sub_resource type="Sky" id="sky"]
+sky_material = SubResource("sky_mat")
+
+[sub_resource type="Environment" id="env"]
+background_mode = 2
+sky = SubResource("sky")
+ambient_light_source = 3
+reflected_light_source = 2
+tonemap_mode = 4
+ssao_enabled = true
+sdfgi_enabled = true
+sdfgi_cascades = 6
+glow_enabled = true
+fog_enabled = true
+fog_light_color = Color(0.62, 0.7, 0.8, 1)
+fog_density = 0.00022
+fog_aerial_perspective = 0.35
+volumetric_fog_enabled = true
+volumetric_fog_density = 0.0012
+
+[node name="World" type="Node3D" node_paths=PackedStringArray("terrain", "hero")]
+script = ExtResource("1_world")
+terrain = NodePath("Terrain")
+hero = NodePath("Hero")
+
+[node name="WorldEnvironment" type="WorldEnvironment" parent="."]
+environment = SubResource("env")
+
+[node name="Sun" type="DirectionalLight3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 0.5, 0.866, 0, -0.866, 0.5, 0, 50, 0)
+shadow_enabled = true
+directional_shadow_max_distance = 250.0
+
+[node name="DayNight" type="Node3D" parent="." node_paths=PackedStringArray("sun", "environment")]
+script = ExtResource("5_daynight")
+sun = NodePath("../Sun")
+environment = NodePath("../WorldEnvironment")
+
+[node name="Terrain" type="Node3D" parent="."]
+script = ExtResource("2_terrain")
+material = ExtResource("3_mat")
+
+[node name="Hero" parent="." instance=ExtResource("4_hero")]
+
+[node name="DebugHUD" type="CanvasLayer" parent="." node_paths=PackedStringArray("player")]
+script = ExtResource("6_hud")
+player = NodePath("../Hero")
+
+[node name="Label" type="Label" parent="DebugHUD"]
+offset_left = 16.0
+offset_top = 12.0
+theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
+theme_override_constants/outline_size = 5
+theme_override_font_sizes/font_size = 16
