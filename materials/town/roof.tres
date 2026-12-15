@@ -1,0 +1,13 @@
+[gd_resource type="ORMMaterial3D" format=3]
+
+[ext_resource type="Texture2D" path="res://assets/external/textures/grey_roof_tiles/grey_roof_tiles_diff_1k.jpg" id="a"]
+[ext_resource type="Texture2D" path="res://assets/external/textures/grey_roof_tiles/grey_roof_tiles_nor_gl_1k.jpg" id="n"]
+[ext_resource type="Texture2D" path="res://assets/external/textures/grey_roof_tiles/grey_roof_tiles_arm_1k.jpg" id="r"]
+
+[resource]
+albedo_color = Color(0.85, 0.85, 0.88, 1)
+albedo_texture = ExtResource("a")
+normal_enabled = true
+normal_texture = ExtResource("n")
+orm_texture = ExtResource("r")
+uv1_scale = Vector3(0.5000, 0.5000, 0.5000)

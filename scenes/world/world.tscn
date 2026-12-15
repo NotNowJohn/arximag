@@ -11,6 +11,7 @@
 [ext_resource type="Material" path="res://materials/grass.tres" id="9_grass_mat"]
 [ext_resource type="Shader" path="res://shaders/sky.gdshader" id="10_sky"]
 [ext_resource type="Shader" path="res://shaders/water.gdshader" id="11_water"]
+[ext_resource type="Script" path="res://scripts/world/town/town.gd" id="12_town"]
 
 [sub_resource type="FastNoiseLite" id="cloud_noise"]
 frequency = 0.008
@@ -107,13 +108,18 @@ surface_material_override/0 = SubResource("water_mat")
 script = ExtResource("2_terrain")
 material = ExtResource("3_mat")
 
+[node name="Town" type="Node3D" parent="." node_paths=PackedStringArray("terrain")]
+script = ExtResource("12_town")
+terrain = NodePath("../Terrain")
+
 [node name="Vegetation" type="Node3D" parent="." node_paths=PackedStringArray("terrain")]
 script = ExtResource("7_veg")
 terrain = NodePath("../Terrain")
 
-[node name="Grass" type="Node3D" parent="." node_paths=PackedStringArray("terrain", "target")]
+[node name="Grass" type="Node3D" parent="." node_paths=PackedStringArray("terrain", "target", "town")]
 script = ExtResource("8_grass")
 terrain = NodePath("../Terrain")
+town = NodePath("../Town")
 target = NodePath("../Hero")
 material = ExtResource("9_grass_mat")
 

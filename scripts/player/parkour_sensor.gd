@@ -61,11 +61,20 @@ static func _layer_of(o: Object) -> int:
 static func has_room(body: CollisionObject3D, feet: Vector3) -> bool:
 	var space := body.get_world_3d().direct_space_state
 	var shape := CapsuleShape3D.new()
-	shape.radius = 0.3
-	shape.height = 1.7
+	shape.radius = 0.28
+	shape.height = 1.5
 	var q := PhysicsShapeQueryParameters3D.new()
 	q.shape = shape
-	q.transform = Transform3D(Basis.IDENTITY, feet + Vector3(0, 0.95, 0))
+	# Капсула от 0.35 до 1.85 м над ступнями: на скате крыши нижний край не цепляет черепицу.
+	q.transform = Transform3D(Basis.IDENTITY, feet + Vector3(0, 1.1, 0))
 	q.collision_mask = SOLID_MASK
 	q.exclude = [body.get_rid()]
 	return space.intersect_shape(q, 1).is_empty()
+
+
+## Высота поверхности под точкой p (луч сверху вниз), или NAN.
+static func surface_y(body: CollisionObject3D, p: Vector3, above := 1.5, below := 2.0) -> float:
+	var space := body.get_world_3d().direct_space_state
+	var q := PhysicsRayQueryParameters3D.create(p + Vector3(0, above, 0), p - Vector3(0, below, 0), SOLID_MASK, [body.get_rid()])
+	var r := space.intersect_ray(q)
+	return NAN if r.is_empty() else (r["position"] as Vector3).y

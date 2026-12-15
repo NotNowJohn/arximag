@@ -10,6 +10,8 @@ const PER_TILE := 1400
 @export var target: Node3D
 @export var material: Material
 @export var water_level := 0.0
+## Квартал: трава не растёт сквозь дома и мостовую.
+@export var town: Node3D
 
 var _mesh: ArrayMesh
 var _tiles := {}          # Vector2i -> MultiMeshInstance3D
@@ -55,6 +57,8 @@ func _make_tile(k: Vector2i) -> MultiMeshInstance3D:
 		var x := origin.x + rng.randf() * TILE
 		var z := origin.z + rng.randf() * TILE
 		if absf(x) > terrain.world_extent() - 2.0 or absf(z) > terrain.world_extent() - 2.0:
+			continue
+		if town and town.is_blocked(x, z):
 			continue
 		var h := terrain.height_at(x, z)
 		if h < water_level + 1.0:

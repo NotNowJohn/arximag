@@ -100,5 +100,47 @@ func _run() -> void:
 	Input.action_release("move_forward")
 	check(air_frames == 0, "спринт вниз по склону %.0f° без «отрывов» (кадров в воздухе: %d)" % [rad_to_deg(acos(n2.y)), air_frames])
 
+	# Квартал: залезть на дом
+	var town: Node = world.get_node("Town")
+	check(town.house_count > 40, "в квартале домов: %d" % town.house_count)
+	var climbed_any := false
+	for idx in range(1, 6):
+		var r: Rect2 = town.footprints[idx]
+		var c := r.get_center()
+		var sx := r.position.x - 3.0
+		hero.global_position = Vector3(sx, terrain.height_at(sx, c.y) + 0.3, c.y)
+		hero.velocity = Vector3.ZERO
+		hero._set_state(Hero.State.GROUND)
+		hero.cam_rig.rotation.y = -PI / 2.0  # вперёд = +X, на дом
+		await frames(10)
+		var y0 := hero.global_position.y
+		Input.action_press("move_forward")
+		Input.action_press("sprint")
+		var started := false
+		for i in 120:
+			await physics_frame
+			if hero.state in [Hero.State.WALL_CLIMB, Hero.State.HANG]:
+				started = true
+				break
+		Input.action_release("sprint")
+		if not started:
+			Input.action_release("move_forward")
+			continue
+		# лезем вверх: на висе — отпустить и снова нажать W
+		for i in 900:
+			await physics_frame
+			if hero.state == Hero.State.HANG and i % 40 == 0:
+				Input.action_release("move_forward")
+				await physics_frame
+				Input.action_press("move_forward")
+			if hero.state == Hero.State.GROUND and hero.global_position.y > y0 + 2.5:
+				climbed_any = true
+				break
+		Input.action_release("move_forward")
+		print("    дом %d: подъём с %.1f до %.1f м, состояние %s" % [idx, y0, hero.global_position.y, Hero.State.keys()[hero.state]])
+		if climbed_any:
+			break
+	check(climbed_any, "залез на крышу дома")
+
 	print("Итог: %s" % ("ВСЁ ХОРОШО" if failures == 0 else "%d ошибок" % failures))
 	quit(failures)

@@ -82,6 +82,8 @@ var _move_basis := Basis()
 var _move_end_speed := 0.0
 ## После зацепа держим вис, пока игрок не отпустит «вперёд» (иначе зажатая W сразу поднимает наверх).
 var _hang_lock := false
+## Уступы ниже этой высоты игнорируются при лазании (чтобы не цепляться снова за только что отпущенный).
+var _ignore_ledge_below := -INF
 var _underwater_fx: ColorRect
 var _base_fog_density := -1.0
 
@@ -422,10 +424,19 @@ func _start_vault(p: Dictionary) -> void:
 func _start_climb_up() -> void:
 	var n: Vector3 = _ledge["normal"]
 	var top: Vector3 = _ledge["top"]
-	var end := Vector3(top.x, top.y, top.z) - n * 0.35
-	if not Sensor.has_room(self, end):
+	var end := Vector3(top.x, top.y, top.z) - n * 0.45
+	var sy := Sensor.surface_y(self, end)
+	if not is_nan(sy):
+		end.y = sy
+	if Sensor.has_room(self, end):
+		_start_scripted("climb_up", end, State.CLIMB_UP)
 		return
-	_start_scripted("climb_up", end, State.CLIMB_UP)
+	# Наверху нет места (например, выступ фундамента под стеной) — лезем по стене выше.
+	if _ledge.get("climbable", false):
+		_ignore_ledge_below = (_ledge["ledge_y"] as float) + 0.3
+		global_position += Vector3.UP * 0.35
+		_set_state(State.WALL_CLIMB)
+		_travel("wall_climb")
 
 
 func _drop_from_wall(push := 1.2) -> void:
@@ -480,7 +491,8 @@ func _parkour_physics(input: Vector2, delta: float) -> void:
 				# Стена кончилась сбоку или снизу — отпускаем.
 				_drop_from_wall(0.5)
 				return
-			if p.has("ledge_y") and (p["ledge_y"] as float) - next.y < hang_drop + 0.2:
+			if p.has("ledge_y") and (p["ledge_y"] as float) > _ignore_ledge_below and (p["ledge_y"] as float) - next.y < hang_drop + 0.2:
+				_ignore_ledge_below = -INF
 				_start_hang(p)
 				return
 			_ledge = p

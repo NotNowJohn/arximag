@@ -17,6 +17,34 @@
       {
         "id": "coast_sand_01",
         "res": "2k"
+      },
+      {
+        "id": "grey_roof_tiles",
+        "res": "1k"
+      },
+      {
+        "id": "dark_wood",
+        "res": "1k"
+      },
+      {
+        "id": "japanese_cedar_planks",
+        "res": "1k"
+      },
+      {
+        "id": "japanese_stone_wall",
+        "res": "1k"
+      },
+      {
+        "id": "cobblestone_floor_01",
+        "res": "1k"
+      },
+      {
+        "id": "bamboo_wall",
+        "res": "1k"
+      },
+      {
+        "id": "painted_plaster_wall",
+        "res": "1k"
       }
     ],
     "hdris": [
