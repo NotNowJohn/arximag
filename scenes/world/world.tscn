@@ -68,7 +68,6 @@ ambient_light_source = 3
 reflected_light_source = 2
 tonemap_mode = 4
 ssao_enabled = true
-ssil_enabled = true
 fog_enabled = true
 fog_light_color = Color(0.62, 0.7, 0.8, 1)
 fog_density = 0.00022

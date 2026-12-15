@@ -11,7 +11,7 @@ const TOGGLES := {
 	KEY_F6: "Деревья и кусты",
 	KEY_F7: "Тени",
 	KEY_F8: "Объёмный туман",
-	KEY_F9: "SSAO + SSIL",
+	KEY_F9: "SSAO",
 }
 var _off := {}
 
@@ -48,7 +48,6 @@ func _input(event: InputEvent) -> void:
 			var env := get_viewport().world_3d.environment
 			if env:
 				env.ssao_enabled = on
-				env.ssil_enabled = on
 
 
 func _unhandled_input(event: InputEvent) -> void:

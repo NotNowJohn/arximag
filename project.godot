@@ -35,3 +35,5 @@ anti_aliasing/quality/use_taa=true
 textures/default_filters/anisotropic_filtering_level=4
 lights_and_shadows/directional_shadow/size=4096
 lights_and_shadows/directional_shadow/soft_shadow_filter_quality=2
+environment/ssao/quality=1
+environment/ssao/half_size=true
