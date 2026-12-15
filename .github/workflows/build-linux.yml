@@ -64,6 +64,9 @@ jobs:
           godot --headless --path . --quit-after 120 2>&1 | tee run.log
           if grep -E "SCRIPT ERROR|Parse Error|Failed to load" run.log; then exit 1; fi
 
+      - name: Hero movement test
+        run: godot --headless --path . -s res://tests/test_hero.gd
+
       - name: Export
         run: |
           mkdir -p build

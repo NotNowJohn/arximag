@@ -12,3 +12,7 @@ assets/external/*
 
 # Снимки экрана для проверки
 shots/
+
+# Текстуры, которые Godot сам извлекает из FBX при импорте
+assets/mixamo/*_[0-9].png
+assets/mixamo/*_[0-9].png.import

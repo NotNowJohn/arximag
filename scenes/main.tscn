@@ -1,6 +1,6 @@
 [gd_scene format=3]
 
-[ext_resource type="PackedScene" path="res://scenes/player/player_placeholder.tscn" id="1_player"]
+[ext_resource type="PackedScene" path="res://scenes/player/hero.tscn" id="1_player"]
 [ext_resource type="Script" path="res://scripts/world/day_night.gd" id="2_daynight"]
 [ext_resource type="Script" path="res://scripts/ui/debug_hud.gd" id="3_hud"]
 [ext_resource type="Shader" path="res://shaders/proto_grid.gdshader" id="4_grid"]
@@ -146,12 +146,12 @@ use_collision = true
 size = Vector3(6, 1, 10)
 material = SubResource("grid_light")
 
-[node name="Player" parent="." instance=ExtResource("1_player")]
+[node name="Hero" parent="." instance=ExtResource("1_player")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.1, 8)
 
 [node name="DebugHUD" type="CanvasLayer" parent="." node_paths=PackedStringArray("player")]
 script = ExtResource("3_hud")
-player = NodePath("../Player")
+player = NodePath("../Hero")
 
 [node name="Label" type="Label" parent="DebugHUD"]
 offset_left = 16.0

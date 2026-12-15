@@ -9,6 +9,7 @@ const KEYS := {
 	"move_right": [KEY_D],
 	"jump": [KEY_SPACE],
 	"sprint": [KEY_SHIFT],
+	"walk": [KEY_CTRL],
 	"crouch": [KEY_C],
 	"interact": [KEY_E],
 	"dodge": [KEY_ALT],

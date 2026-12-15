@@ -1,0 +1,299 @@
+class_name Hero
+extends CharacterBody3D
+## Герой: движение от третьего лица в духе AC, прыжки, падения, приземления, кувырок.
+## Анимационный граф собирается в коде (см. _build_animation_tree), анимации — AnimCatalog.
+
+enum State { GROUND, AIR, LANDING, ROLL }
+
+# --- Скорости подобраны под темп анимаций Mixamo, чтобы ноги не скользили.
+@export var walk_speed := 1.5
+@export var run_speed := 3.8
+@export var sprint_speed := 6.0
+@export var acceleration := 9.0
+@export var air_control := 2.5
+@export var turn_speed := 10.0
+@export var jump_velocity := 5.6
+@export var gravity_scale := 1.6
+
+# --- Приземление: пороги скорости падения (м/с).
+@export var soft_landing_speed := 6.0
+@export var hard_landing_speed := 12.0
+@export var roll_speed := 4.5
+
+# --- Камера.
+@export var mouse_sensitivity := 0.0025
+@export var camera_smoothing := 18.0
+@export var base_fov := 70.0
+@export var sprint_fov := 77.0
+
+const ANIM_SPEEDS := {"idle": 0.0, "walk": 1.5, "run": 3.8, "sprint": 6.0}
+
+@onready var visual: Node3D = $Visual
+@onready var model: Node3D = $Visual/Model
+@onready var anim_tree: AnimationTree = $AnimationTree
+@onready var cam_rig: Node3D = $CameraRig
+@onready var cam_pivot: Node3D = $CameraRig/Pivot
+@onready var spring_arm: SpringArm3D = $CameraRig/Pivot/SpringArm
+@onready var camera: Camera3D = $CameraRig/Pivot/SpringArm/Camera
+
+var state: State = State.GROUND
+var state_time := 0.0
+var air_time := 0.0
+var last_fall_speed := 0.0
+var input_enabled := true
+
+var _gravity: float = ProjectSettings.get_setting("physics/3d/default_gravity")
+var _lock_time := 0.0
+var _roll_dir := Vector3.ZERO
+var _playback: AnimationNodeStateMachinePlayback
+var _anim_state := ""
+
+
+func _ready() -> void:
+	_fix_materials(model)
+	var mixer := model.find_children("*", "AnimationPlayer", true, false)
+	for p: AnimationPlayer in mixer:
+		p.active = false
+	_build_animation_tree()
+	spring_arm.add_excluded_object(get_rid())
+	cam_rig.top_level = true
+	cam_rig.global_position = global_position + Vector3.UP * 1.6
+	cam_rig.rotation.y = visual.global_rotation.y
+	if DisplayServer.get_name() != "headless":
+		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+
+
+## Материал Mixamo приходит полупрозрачным (alpha 0.8) — делаем его непрозрачным.
+func _fix_materials(root: Node) -> void:
+	for mi: MeshInstance3D in root.find_children("*", "MeshInstance3D", true, false):
+		for i in mi.mesh.get_surface_count():
+			var src := mi.mesh.surface_get_material(i)
+			if src is StandardMaterial3D:
+				var m: StandardMaterial3D = src.duplicate()
+				m.transparency = BaseMaterial3D.TRANSPARENCY_DISABLED
+				m.albedo_color.a = 1.0
+				m.roughness = 0.8
+				mi.set_surface_override_material(i, m)
+
+
+func _build_animation_tree() -> void:
+	anim_tree.add_animation_library("", AnimCatalog.build_library())
+	anim_tree.root_node = anim_tree.get_path_to(model)
+
+	var sm := AnimationNodeStateMachine.new()
+
+	var loco := AnimationNodeBlendTree.new()
+	var bs := AnimationNodeBlendSpace1D.new()
+	bs.sync = true
+	for n: String in ANIM_SPEEDS:
+		var node := AnimationNodeAnimation.new()
+		node.animation = n
+		bs.add_blend_point(node, ANIM_SPEEDS[n], -1, n)
+	bs.min_space = 0.0
+	bs.max_space = 6.0
+	loco.add_node("bs", bs, Vector2(0, 0))
+	loco.add_node("ts", AnimationNodeTimeScale.new(), Vector2(200, 0))
+	loco.connect_node("ts", 0, "bs")
+	loco.connect_node("output", 0, "ts")
+	sm.add_node("loco", loco)
+
+	for n in ["jump_run", "jump_stand", "fall", "land", "land_hard", "roll"]:
+		var node := AnimationNodeAnimation.new()
+		node.animation = n
+		sm.add_node(n, node)
+
+	var names := ["loco", "jump_run", "jump_stand", "fall", "land", "land_hard", "roll"]
+	for a: String in names:
+		for b: String in names:
+			if a == b:
+				continue
+			var tr := AnimationNodeStateMachineTransition.new()
+			tr.xfade_time = 0.3 if b == "fall" else 0.15
+			if a in ["land", "land_hard", "roll"] and b == "loco":
+				tr.xfade_time = 0.3
+			sm.add_transition(a, b, tr)
+	var start := AnimationNodeStateMachineTransition.new()
+	sm.add_transition("Start", "loco", start)
+
+	anim_tree.tree_root = sm
+	anim_tree.active = true
+	_playback = anim_tree.get("parameters/playback")
+	_playback.start("loco")
+	_anim_state = "loco"
+
+
+func _travel(n: String) -> void:
+	if _anim_state == n:
+		return
+	_anim_state = n
+	_playback.travel(n)
+
+
+# ------------------------------------------------------------------ ввод и камера
+
+func _unhandled_input(event: InputEvent) -> void:
+	if event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
+		cam_rig.rotation.y -= event.relative.x * mouse_sensitivity
+		cam_pivot.rotation.x = clampf(cam_pivot.rotation.x - event.relative.y * mouse_sensitivity,
+			deg_to_rad(-70), deg_to_rad(55))
+	elif event.is_action_pressed("pause"):
+		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	elif event is InputEventMouseButton and event.pressed and Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
+		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+
+
+func _process(delta: float) -> void:
+	# Камера следует за интерполированной позицией героя — без дрожания на 240 Гц.
+	var target := get_global_transform_interpolated().origin + Vector3.UP * 1.6
+	cam_rig.global_position = cam_rig.global_position.lerp(target, 1.0 - exp(-camera_smoothing * delta))
+	var sprinting := state == State.GROUND and _horizontal_speed() > run_speed + 0.5
+	camera.fov = lerpf(camera.fov, sprint_fov if sprinting else base_fov, 1.0 - exp(-4.0 * delta))
+
+
+func move_input() -> Vector2:
+	if not input_enabled:
+		return Vector2.ZERO
+	return Input.get_vector("move_left", "move_right", "move_forward", "move_back")
+
+
+# ------------------------------------------------------------------ физика
+
+func _physics_process(delta: float) -> void:
+	state_time += delta
+	var g := _gravity * gravity_scale
+	var input := move_input()
+	var wish := Basis(Vector3.UP, cam_rig.global_rotation.y) * Vector3(input.x, 0, input.y)
+	wish.y = 0
+	var amount := minf(input.length(), 1.0)
+
+	match state:
+		State.GROUND:
+			_ground_move(wish, amount, delta)
+			if input_enabled and Input.is_action_just_pressed("jump"):
+				_jump()
+			elif not is_on_floor():
+				_enter_air(false)
+		State.AIR:
+			air_time += delta
+			velocity.y -= g * delta
+			var target := wish.normalized() * maxf(_horizontal_speed(), run_speed) * amount
+			velocity.x = move_toward(velocity.x, target.x, air_control * delta)
+			velocity.z = move_toward(velocity.z, target.z, air_control * delta)
+			if velocity.y < 0.0:
+				last_fall_speed = -velocity.y
+			if air_time > 0.35 and velocity.y < -1.0:
+				_travel("fall")
+		State.LANDING:
+			_lock_time -= delta
+			velocity.x = move_toward(velocity.x, 0, 20.0 * delta)
+			velocity.z = move_toward(velocity.z, 0, 20.0 * delta)
+			if _lock_time <= 0.0:
+				_set_state(State.GROUND)
+		State.ROLL:
+			_lock_time -= delta
+			var s := roll_speed * clampf(_lock_time / 0.9, 0.3, 1.0)
+			velocity.x = _roll_dir.x * s
+			velocity.z = _roll_dir.z * s
+			if _lock_time <= 0.0:
+				_set_state(State.GROUND)
+
+	if state != State.AIR and not is_on_floor():
+		velocity.y -= g * delta
+	elif state != State.AIR:
+		velocity.y = minf(velocity.y, 0.0)
+
+	var was_air := state == State.AIR
+	move_and_slide()
+	if was_air and is_on_floor() and velocity.y <= 0.0:
+		_land()
+
+	if state != State.LANDING:
+		_face(wish if state != State.ROLL else _roll_dir, delta)
+	_update_locomotion_blend()
+
+	if global_position.y < -50.0:
+		global_position = Vector3(0, 2, 8)
+		velocity = Vector3.ZERO
+		_set_state(State.GROUND)
+
+
+func _ground_move(wish: Vector3, amount: float, delta: float) -> void:
+	var speed := run_speed
+	if Input.is_action_pressed("sprint") and input_enabled:
+		speed = sprint_speed
+	elif Input.is_action_pressed("walk") and input_enabled:
+		speed = walk_speed
+	speed *= amount
+	var target := wish.normalized() * speed if wish.length() > 0.01 else Vector3.ZERO
+	var rate := acceleration * (1.6 if target.length() < _horizontal_speed() else 1.0)
+	var h := Vector3(velocity.x, 0, velocity.z).move_toward(target, rate * delta)
+	velocity.x = h.x
+	velocity.z = h.z
+	_travel("loco")
+
+
+func _jump() -> void:
+	velocity.y = jump_velocity
+	_enter_air(true)
+
+
+func _enter_air(jumped: bool) -> void:
+	_set_state(State.AIR)
+	air_time = 0.0
+	last_fall_speed = 0.0
+	if jumped:
+		_travel("jump_run" if _horizontal_speed() > 2.0 else "jump_stand")
+	else:
+		air_time = 0.2  # сошёл с края — быстрее переходим в падение
+
+
+func _land() -> void:
+	var impact := last_fall_speed
+	var moving := _horizontal_speed() > 2.5
+	if impact >= soft_landing_speed and moving:
+		_roll_dir = Vector3(velocity.x, 0, velocity.z).normalized()
+		_lock_time = 0.95
+		_set_state(State.ROLL)
+		_travel("roll")
+	elif impact >= hard_landing_speed:
+		_lock_time = 1.1
+		_set_state(State.LANDING)
+		_travel("land_hard")
+	elif impact >= soft_landing_speed or air_time > 0.9:
+		_lock_time = 0.3
+		_set_state(State.LANDING)
+		_travel("land")
+	else:
+		_set_state(State.GROUND)
+		_travel("loco")
+
+
+func _set_state(s: State) -> void:
+	state = s
+	state_time = 0.0
+	if s == State.GROUND:
+		_travel("loco")
+
+
+func _face(dir: Vector3, delta: float) -> void:
+	if dir.length() < 0.01:
+		return
+	var yaw := atan2(-dir.x, -dir.z)
+	var rate := turn_speed * (0.6 if _horizontal_speed() > run_speed + 0.5 else 1.0)
+	if state == State.AIR:
+		rate *= 0.3
+	visual.rotation.y = lerp_angle(visual.rotation.y, yaw, 1.0 - exp(-rate * delta))
+
+
+func _horizontal_speed() -> float:
+	return Vector2(velocity.x, velocity.z).length()
+
+
+func _update_locomotion_blend() -> void:
+	var sp := _horizontal_speed()
+	anim_tree.set("parameters/loco/bs/blend_position", minf(sp, 6.0))
+	anim_tree.set("parameters/loco/ts/scale", maxf(1.0, sp / sprint_speed))
+
+
+func state_name() -> String:
+	return "%s / %s" % [State.keys()[state], _anim_state]
