@@ -27,6 +27,13 @@
 | F11 | полный экран |
 | F3 | отладочная информация |
 | [ / ] | время суток на час назад / вперёд (для проверки) |
+| **Паркур** | |
+| Shift + бег в препятствие | перепрыгнуть низкое / уцепиться за край / полезть по стене здания |
+| Пробел в прыжке у стены | уцепиться за край |
+| В висе: A / D, W, C | вдоль уступа, подняться наверх, отпустить |
+| На стене: WASD, Пробел, C | лезть, оттолкнуться от стены, отпустить |
+| **Вода** | |
+| C / Пробел | нырнуть / всплыть |
 
 ## Разработка
 
@@ -36,7 +43,9 @@ godot --headless --path . -s res://tools/gen_terrain.gd   # пересоздат
 python3 tools/gen_foliage.py    # пересоздать текстуры листвы
 godot -e                         # открыть редактор (Godot 4.8)
 godot --headless --export-release "Linux" build/arximag.x86_64   # собрать
-godot --headless --path . -s res://tests/test_hero.gd            # автотест героя
+godot --headless --path . -s res://tests/test_hero.gd            # автотесты: герой,
+godot --headless --path . -s res://tests/test_parkour.gd         # паркур,
+godot --headless --path . -s res://tests/test_world.gd           # мир
 tools/shot.sh shots/main.png --time 0.4   # снимок сцены без видеокарты (Xvfb + lavapipe)
 ```
 

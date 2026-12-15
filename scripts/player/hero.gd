@@ -3,7 +3,7 @@ extends CharacterBody3D
 ## Герой: движение от третьего лица в духе AC, прыжки, падения, приземления, кувырок.
 ## Анимационный граф собирается в коде (см. _build_animation_tree), анимации — AnimCatalog.
 
-enum State { GROUND, AIR, LANDING, ROLL, SWIM }
+enum State { GROUND, AIR, LANDING, ROLL, SWIM, HANG, CLIMB_UP, WALL_CLIMB, VAULT }
 
 # --- Скорости подобраны под темп анимаций Mixamo, чтобы ноги не скользили.
 @export var walk_speed := 1.5
@@ -26,6 +26,17 @@ enum State { GROUND, AIR, LANDING, ROLL, SWIM }
 @export var swim_sprint_speed := 3.4
 ## На какой глубине (м от поверхности до ступней) герой начинает плыть.
 @export var swim_depth := 1.35
+# --- Паркур.
+## Ступни ниже края уступа в висе (руки на краю).
+@export var hang_drop := 2.2
+## Отступ от стены в висе и на стене.
+@export var wall_gap := 0.38
+@export var shimmy_speed := 0.9
+@export var wall_climb_speed := 1.2
+@export var wall_side_speed := 0.8
+## Ускорение анимаций паркура (оригиналы Mixamo медленные для игры).
+const SCRIPTED_SPEED := {"climb_up": 1.8, "vault": 1.3}
+
 ## Сколько можно «висеть» над краем, прежде чем начнётся падение (убирает дрожь на склонах).
 @export var coyote_time := 0.15
 
@@ -57,6 +68,14 @@ var _roll_dir := Vector3.ZERO
 var _playback: AnimationNodeStateMachinePlayback
 var _anim_state := ""
 var _coyote := 0.0
+var _parkour_cd := 0.0
+var _ledge := {}
+var _move_anim := ""
+var _move_t := 0.0
+var _move_start := Vector3.ZERO
+var _move_scale := Vector3.ONE
+var _move_basis := Basis()
+var _move_end_speed := 0.0
 var _underwater_fx: ColorRect
 var _base_fog_density := -1.0
 
@@ -115,12 +134,17 @@ func _build_animation_tree() -> void:
 	loco.connect_node("output", 0, "ts")
 	sm.add_node("loco", loco)
 
-	for n in ["jump_run", "jump_stand", "fall", "land", "land_hard", "roll"]:
+	for n in ["jump_run", "jump_stand", "fall", "land", "land_hard", "roll", "hang", "shimmy_l", "shimmy_r", "climb_up", "wall_climb", "vault"]:
 		var node := AnimationNodeAnimation.new()
 		node.animation = n
+		if SCRIPTED_SPEED.has(n):
+			node.use_custom_timeline = true
+			node.timeline_length = AnimCatalog.anim_length(n) / SCRIPTED_SPEED[n]
+			node.stretch_time_scale = true
+			node.loop_mode = Animation.LOOP_NONE
 		sm.add_node(n, node)
 
-	var names := ["loco", "jump_run", "jump_stand", "fall", "land", "land_hard", "roll"]
+	var names := ["loco", "jump_run", "jump_stand", "fall", "land", "land_hard", "roll", "hang", "shimmy_l", "shimmy_r", "climb_up", "wall_climb", "vault"]
 	for a: String in names:
 		for b: String in names:
 			if a == b:
@@ -209,10 +233,18 @@ func _physics_process(delta: float) -> void:
 	var wish := Basis(Vector3.UP, cam_rig.global_rotation.y) * Vector3(input.x, 0, input.y)
 	wish.y = 0
 	var amount := minf(input.length(), 1.0)
+	_parkour_cd = maxf(0.0, _parkour_cd - delta)
+
+	if state in [State.HANG, State.CLIMB_UP, State.WALL_CLIMB, State.VAULT]:
+		_parkour_physics(input, delta)
+		return
 
 	match state:
 		State.GROUND:
 			_ground_move(wish, amount, delta)
+			if input_enabled and amount > 0.5 and Input.is_action_pressed("sprint") and _parkour_cd <= 0.0:
+				if _try_parkour(wish.normalized()):
+					return
 			_coyote = 0.0 if is_on_floor() else _coyote + delta
 			if input_enabled and Input.is_action_just_pressed("jump"):
 				_jump()
@@ -246,6 +278,10 @@ func _physics_process(delta: float) -> void:
 				last_fall_speed = -velocity.y
 			if air_time > 0.35 and velocity.y < -1.0:
 				_travel("fall")
+			if air_time > 0.08 and _parkour_cd <= 0.0 and velocity.y < 3.0:
+				var dir := wish.normalized() if amount > 0.3 else Vector3(velocity.x, 0, velocity.z).normalized()
+				if dir.length() > 0.1 and _try_grab_from_air(dir):
+					return
 		State.LANDING:
 			_lock_time -= delta
 			velocity.x = move_toward(velocity.x, 0, 20.0 * delta)
@@ -284,6 +320,175 @@ func _physics_process(delta: float) -> void:
 		global_position = Vector3(0, 2, 8)
 		velocity = Vector3.ZERO
 		_set_state(State.GROUND)
+
+
+# ------------------------------------------------------------------ паркур
+
+func _try_parkour(dir: Vector3) -> bool:
+	var p := ParkourSensor.probe(self, global_position, dir)
+	if p.is_empty():
+		return false
+	if p.has("height"):
+		var h: float = p["height"]
+		if h > 0.45 and h < 1.4 and p["thin"]:
+			_start_vault(p)
+			return true
+		if h >= 1.4 and h <= hang_drop + 0.6 and p["climbable"]:
+			_start_hang(p)
+			return true
+	if p["climbable"]:
+		_start_wall_climb(p)
+		return true
+	return false
+
+
+func _try_grab_from_air(dir: Vector3) -> bool:
+	var p := ParkourSensor.probe(self, global_position, dir, 0.8)
+	if p.is_empty() or not p["climbable"]:
+		return false
+	if p.has("height"):
+		var h: float = p["height"]
+		if h > 0.9 and h < hang_drop + 0.5:
+			_start_hang(p)
+			return true
+		return false
+	_start_wall_climb(p)
+	return true
+
+
+func _face_wall(n: Vector3) -> void:
+	visual.rotation.y = atan2(n.x, n.z)
+
+
+func _start_hang(p: Dictionary) -> void:
+	_ledge = p
+	var n: Vector3 = p["normal"]
+	var w: Vector3 = p["wall"]
+	_face_wall(n)
+	global_position = Vector3(w.x, (p["ledge_y"] as float) - hang_drop, w.z) + n * wall_gap
+	velocity = Vector3.ZERO
+	_set_state(State.HANG)
+	_travel("hang")
+
+
+func _start_wall_climb(p: Dictionary) -> void:
+	_ledge = p
+	var n: Vector3 = p["normal"]
+	var w: Vector3 = p["wall"]
+	_face_wall(n)
+	global_position = Vector3(w.x, global_position.y + 0.3, w.z) + n * wall_gap
+	velocity = Vector3.ZERO
+	_set_state(State.WALL_CLIMB)
+	_travel("wall_climb")
+
+
+## Запускает движение по записанной траектории анимации так, чтобы закончить в точке end.
+func _start_scripted(anim_name: String, end: Vector3, new_state: State, end_speed := 0.0) -> void:
+	_move_anim = anim_name
+	_move_t = 0.0
+	_move_start = global_position
+	_move_basis = model.global_basis.orthonormalized()
+	var total := AnimCatalog.root_offset(anim_name, AnimCatalog.anim_length(anim_name))
+	var want := _move_basis.inverse() * (end - global_position)
+	_move_scale = Vector3(0.0,
+		want.y / total.y if absf(total.y) > 0.05 else 0.0,
+		want.z / total.z if absf(total.z) > 0.05 else 0.0)
+	_move_end_speed = end_speed
+	velocity = Vector3.ZERO
+	_set_state(new_state)
+	_travel(anim_name)
+
+
+func _start_vault(p: Dictionary) -> void:
+	var n: Vector3 = p["normal"]
+	_face_wall(n)
+	var w: Vector3 = p["wall"]
+	var land := w - n * 1.5
+	if p.has("beyond"):
+		var b: Vector3 = p["beyond"]
+		land = Vector3(b.x, b.y, b.z) - n * 0.3
+	land.y = maxf(land.y, global_position.y - 1.0)
+	_start_scripted("vault", land, State.VAULT, run_speed)
+
+
+func _start_climb_up() -> void:
+	var n: Vector3 = _ledge["normal"]
+	var top: Vector3 = _ledge["top"]
+	var end := Vector3(top.x, top.y, top.z) - n * 0.35
+	if not ParkourSensor.has_room(self, end):
+		return
+	_start_scripted("climb_up", end, State.CLIMB_UP)
+
+
+func _drop_from_wall(push := 1.2) -> void:
+	var n: Vector3 = _ledge.get("normal", Vector3.ZERO)
+	velocity = n * push
+	_parkour_cd = 0.5
+	_enter_air(false)
+
+
+func _parkour_physics(input: Vector2, delta: float) -> void:
+	var n: Vector3 = _ledge.get("normal", Vector3.FORWARD)
+	var right := (-n).cross(Vector3.UP).normalized()
+	match state:
+		State.HANG:
+			if input_enabled and (Input.is_action_just_pressed("crouch")):
+				_drop_from_wall()
+				return
+			if input_enabled and (input.y < -0.5 or Input.is_action_just_pressed("jump")):
+				_start_climb_up()
+				if state == State.CLIMB_UP:
+					return
+			if absf(input.x) > 0.3:
+				var step := right * signf(input.x) * shimmy_speed * delta
+				var feet := global_position + step
+				# Ищем продолжение уступа на уровне рук.
+				var p := ParkourSensor.probe(self, feet + Vector3(0, hang_drop - 1.9, 0), -n, wall_gap + 0.5, 2.2)
+				if not p.is_empty() and p.has("ledge_y") and absf((p["ledge_y"] as float) - (_ledge["ledge_y"] as float)) < 0.4:
+					_ledge = p
+					var w: Vector3 = p["wall"]
+					global_position = Vector3(w.x, (p["ledge_y"] as float) - hang_drop, w.z) + (p["normal"] as Vector3) * wall_gap
+					_face_wall(p["normal"])
+					_travel("shimmy_r" if input.x > 0 else "shimmy_l")
+				else:
+					_travel("hang")
+			else:
+				_travel("hang")
+		State.WALL_CLIMB:
+			if input_enabled and Input.is_action_just_pressed("crouch"):
+				_drop_from_wall()
+				return
+			if input_enabled and Input.is_action_just_pressed("jump"):
+				velocity = n * 4.0 + Vector3.UP * 4.5
+				_parkour_cd = 0.6
+				_enter_air(true)
+				return
+			var move := Vector3.UP * (-input.y) * wall_climb_speed + right * input.x * wall_side_speed
+			var next := global_position + move * delta
+			var p := ParkourSensor.probe(self, next, -n, wall_gap + 0.6, 2.4)
+			if p.is_empty():
+				# Стена кончилась сбоку или снизу — отпускаем.
+				_drop_from_wall(0.5)
+				return
+			if p.has("ledge_y") and (p["ledge_y"] as float) - next.y < hang_drop + 0.2:
+				_start_hang(p)
+				return
+			_ledge = p
+			var w: Vector3 = p["wall"]
+			global_position = Vector3(w.x, next.y, w.z) + (p["normal"] as Vector3) * wall_gap
+			_face_wall(p["normal"])
+			if is_on_floor() and input.y > 0.5:
+				_set_state(State.GROUND)
+		State.CLIMB_UP, State.VAULT:
+			_move_t += delta * SCRIPTED_SPEED.get(_move_anim, 1.0)
+			var length := AnimCatalog.anim_length(_move_anim)
+			var o := AnimCatalog.root_offset(_move_anim, _move_t)
+			global_position = _move_start + _move_basis * Vector3(o.x * _move_scale.x, o.y * _move_scale.y, o.z * _move_scale.z)
+			if _move_t >= length:
+				var fwd := -visual.global_basis.z
+				velocity = Vector3(fwd.x, 0, fwd.z) * _move_end_speed
+				_parkour_cd = 0.3
+				_set_state(State.GROUND)
 
 
 func _ground_move(wish: Vector3, amount: float, delta: float) -> void:

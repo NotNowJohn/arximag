@@ -21,7 +21,19 @@ const ENTRIES := {
 	"land":       {"file": "falling_to_landing.fbx", "start": 0.3},
 	"land_hard":  {"file": "hard_landing.fbx",       "start": 0.65},
 	"roll":       {"file": "falling_to_roll.fbx",    "start": 0.5},
+	# --- паркур
+	"hang":       {"file": "hanging_idle.fbx",           "loop": true},
+	"shimmy_l":   {"file": "braced_hang_shimmy.fbx",     "loop": true},
+	"shimmy_r":   {"file": "braced_hang_shimmy_right.fbx", "loop": true},
+	"climb_up":   {"file": "freehang_climb.fbx",         "root_motion": true},
+	"wall_climb": {"file": "climbing_up_wall.fbx",       "loop": true},
+	"vault":      {"file": "vault.fbx",                  "end": 1.9, "root_motion": true},
 }
+
+## Записанное перемещение корня для анимаций с root_motion: имя -> PackedVector3Array
+## смещений таза от начала (в осях модели), с шагом ROOT_DT.
+const ROOT_DT := 1.0 / 30.0
+static var root_motion := {}
 
 
 static func build_library() -> AnimationLibrary:
@@ -33,7 +45,9 @@ static func build_library() -> AnimationLibrary:
 			push_error("AnimCatalog: не удалось загрузить %s" % e["file"])
 			continue
 		var a := _trim(src, e.get("start", 0.0), e.get("end", -1.0))
-		_strip_root_motion(a, e.get("flatten_y", false))
+		if e.get("root_motion", false):
+			root_motion[anim_name] = _record_root(a)
+		_strip_root_motion(a, e.get("flatten_y", false) or e.get("root_motion", false), e.get("root_motion", false))
 		a.loop_mode = Animation.LOOP_LINEAR if e.get("loop", false) else Animation.LOOP_NONE
 		lib.add_animation(anim_name, a)
 	return lib
@@ -92,7 +106,37 @@ static func _insert(a: Animation, t: int, type: int, time: float, v: Variant) ->
 		_: a.scale_track_insert_key(t, time, v)
 
 
-static func _strip_root_motion(a: Animation, flatten_y: bool) -> void:
+static func _record_root(a: Animation) -> PackedVector3Array:
+	var out := PackedVector3Array()
+	var t := a.find_track(NodePath(HIPS), Animation.TYPE_POSITION_3D)
+	if t < 0:
+		return out
+	var p0: Vector3 = a.position_track_interpolate(t, 0.0)
+	var time := 0.0
+	while time <= a.length + 0.0001:
+		out.append(a.position_track_interpolate(t, time) - p0)
+		time += ROOT_DT
+	return out
+
+
+## Смещение корня анимации name в момент time (в осях модели).
+static func root_offset(anim_name: String, time: float) -> Vector3:
+	var arr: PackedVector3Array = root_motion.get(anim_name, PackedVector3Array())
+	if arr.is_empty():
+		return Vector3.ZERO
+	var f := clampf(time / ROOT_DT, 0.0, arr.size() - 1.0)
+	var i := mini(int(f), arr.size() - 2)
+	if i < 0:
+		return arr[0]
+	return arr[i].lerp(arr[i + 1], f - i)
+
+
+static func anim_length(anim_name: String) -> float:
+	var arr: PackedVector3Array = root_motion.get(anim_name, PackedVector3Array())
+	return maxf(0.0, (arr.size() - 1) * ROOT_DT)
+
+
+static func _strip_root_motion(a: Animation, flatten_y: bool, keep_start_y: bool = false) -> void:
 	var t := a.find_track(NodePath(HIPS), Animation.TYPE_POSITION_3D)
 	if t < 0:
 		return
@@ -101,6 +145,8 @@ static func _strip_root_motion(a: Animation, flatten_y: bool) -> void:
 		var v: Vector3 = a.track_get_key_value(t, k)
 		v.x = first.x
 		v.z = first.z
-		if flatten_y:
+		if keep_start_y:
+			v.y = first.y
+		elif flatten_y:
 			v.y = AIR_HIPS_Y
 		a.track_set_key_value(t, k, v)

@@ -71,78 +71,91 @@ shape = SubResource("ground_shape")
 [node name="Wall_low" type="CSGBox3D" parent="Blocks"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -6, 0.6, -6)
 use_collision = true
+collision_layer = 3
 size = Vector3(4, 1.2, 0.6)
 material = SubResource("grid_light")
 
 [node name="Wall_mid" type="CSGBox3D" parent="Blocks"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.25, -10)
 use_collision = true
+collision_layer = 3
 size = Vector3(6, 2.5, 0.6)
 material = SubResource("grid_light")
 
 [node name="Steps_1" type="CSGBox3D" parent="Blocks"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 8, 0.4, -4)
 use_collision = true
+collision_layer = 3
 size = Vector3(2, 0.8, 2)
 material = SubResource("grid_light")
 
 [node name="Steps_2" type="CSGBox3D" parent="Blocks"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 8, 0.8, -6)
 use_collision = true
+collision_layer = 3
 size = Vector3(2, 1.6, 2)
 material = SubResource("grid_light")
 
 [node name="Steps_3" type="CSGBox3D" parent="Blocks"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 8, 1.2, -8)
 use_collision = true
+collision_layer = 3
 size = Vector3(2, 2.4, 2)
 material = SubResource("grid_light")
 
 [node name="Steps_4" type="CSGBox3D" parent="Blocks"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 8, 1.6, -10)
 use_collision = true
+collision_layer = 3
 size = Vector3(2, 3.2, 2)
 material = SubResource("grid_light")
 
 [node name="Roof" type="CSGBox3D" parent="Blocks"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 8, 3.4, -16)
 use_collision = true
+collision_layer = 3
 size = Vector3(8, 0.4, 8)
 material = SubResource("grid_light")
 
 [node name="House" type="CSGBox3D" parent="Blocks"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 8, 1.6, -16)
 use_collision = true
+collision_layer = 3
 size = Vector3(6, 3.2, 6)
 material = SubResource("grid_light")
 
 [node name="Tower" type="CSGBox3D" parent="Blocks"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -14, 6, -20)
 use_collision = true
+collision_layer = 3
 size = Vector3(5, 12, 5)
 material = SubResource("grid_light")
 
 [node name="Pillar_1" type="CSGBox3D" parent="Blocks"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -4, 2, -22)
 use_collision = true
+collision_layer = 3
 size = Vector3(1, 4, 1)
 material = SubResource("grid_light")
 
 [node name="Pillar_2" type="CSGBox3D" parent="Blocks"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2, -22)
 use_collision = true
+collision_layer = 3
 size = Vector3(1, 4, 1)
 material = SubResource("grid_light")
 
 [node name="Pillar_3" type="CSGBox3D" parent="Blocks"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4, 2, -22)
 use_collision = true
+collision_layer = 3
 size = Vector3(1, 4, 1)
 material = SubResource("grid_light")
 
 [node name="Ramp_base" type="CSGBox3D" parent="Blocks"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 16, 0.5, 4)
 use_collision = true
+collision_layer = 3
 size = Vector3(6, 1, 10)
 material = SubResource("grid_light")
 
