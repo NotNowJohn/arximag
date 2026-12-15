@@ -9,12 +9,54 @@
 [ext_resource type="Script" path="res://scripts/world/vegetation/vegetation.gd" id="7_veg"]
 [ext_resource type="Script" path="res://scripts/world/vegetation/grass_field.gd" id="8_grass"]
 [ext_resource type="Material" path="res://materials/grass.tres" id="9_grass_mat"]
+[ext_resource type="Shader" path="res://shaders/sky.gdshader" id="10_sky"]
+[ext_resource type="Shader" path="res://shaders/water.gdshader" id="11_water"]
 
-[sub_resource type="ProceduralSkyMaterial" id="sky_mat"]
-sky_top_color = Color(0.22, 0.42, 0.78, 1)
-sky_horizon_color = Color(0.68, 0.76, 0.86, 1)
-ground_bottom_color = Color(0.18, 0.18, 0.2, 1)
-ground_horizon_color = Color(0.68, 0.76, 0.86, 1)
+[sub_resource type="FastNoiseLite" id="cloud_noise"]
+frequency = 0.008
+fractal_octaves = 6
+fractal_gain = 0.55
+
+[sub_resource type="NoiseTexture2D" id="cloud_tex"]
+width = 1024
+height = 1024
+seamless = true
+noise = SubResource("cloud_noise")
+
+[sub_resource type="ShaderMaterial" id="sky_mat"]
+shader = ExtResource("10_sky")
+shader_parameter/clouds = SubResource("cloud_tex")
+
+[sub_resource type="FastNoiseLite" id="wave_noise"]
+frequency = 0.04
+fractal_octaves = 4
+
+[sub_resource type="NoiseTexture2D" id="wave_a"]
+width = 512
+height = 512
+seamless = true
+as_normal_map = true
+bump_strength = 6.0
+noise = SubResource("wave_noise")
+
+[sub_resource type="NoiseTexture2D" id="wave_b"]
+width = 512
+height = 512
+seamless = true
+as_normal_map = true
+bump_strength = 3.0
+noise = SubResource("wave_noise")
+
+[sub_resource type="ShaderMaterial" id="water_mat"]
+render_priority = 0
+shader = ExtResource("11_water")
+shader_parameter/wave_a = SubResource("wave_a")
+shader_parameter/wave_b = SubResource("wave_b")
+
+[sub_resource type="PlaneMesh" id="water_mesh"]
+size = Vector2(1100, 1100)
+subdivide_width = 16
+subdivide_depth = 16
 
 [sub_resource type="Sky" id="sky"]
 sky_material = SubResource("sky_mat")
@@ -49,10 +91,19 @@ transform = Transform3D(1, 0, 0, 0, 0.5, 0.866, 0, -0.866, 0.5, 0, 50, 0)
 shadow_enabled = true
 directional_shadow_max_distance = 250.0
 
-[node name="DayNight" type="Node3D" parent="." node_paths=PackedStringArray("sun", "environment")]
+[node name="Moon" type="DirectionalLight3D" parent="."]
+light_energy = 0.0
+directional_shadow_max_distance = 120.0
+
+[node name="DayNight" type="Node3D" parent="." node_paths=PackedStringArray("sun", "moon", "environment")]
 script = ExtResource("5_daynight")
 sun = NodePath("../Sun")
+moon = NodePath("../Moon")
 environment = NodePath("../WorldEnvironment")
+
+[node name="Water" type="MeshInstance3D" parent="."]
+mesh = SubResource("water_mesh")
+surface_material_override/0 = SubResource("water_mat")
 
 [node name="Terrain" type="Node3D" parent="."]
 script = ExtResource("2_terrain")
@@ -70,9 +121,10 @@ material = ExtResource("9_grass_mat")
 
 [node name="Hero" parent="." instance=ExtResource("4_hero")]
 
-[node name="DebugHUD" type="CanvasLayer" parent="." node_paths=PackedStringArray("player")]
+[node name="DebugHUD" type="CanvasLayer" parent="." node_paths=PackedStringArray("player", "day_night")]
 script = ExtResource("6_hud")
 player = NodePath("../Hero")
+day_night = NodePath("../DayNight")
 
 [node name="Label" type="Label" parent="DebugHUD"]
 offset_left = 16.0

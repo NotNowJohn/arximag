@@ -26,6 +26,8 @@ const KEYS := {
 	"pause": [KEY_ESCAPE],
 	"toggle_debug": [KEY_F3],
 	"toggle_fullscreen": [KEY_F11],
+	"time_back": [KEY_BRACKETLEFT],
+	"time_forward": [KEY_BRACKETRIGHT],
 }
 
 const MOUSE := {
