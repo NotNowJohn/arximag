@@ -6,12 +6,12 @@ extends Node3D
 const CHUNK := 64
 ## Шаг сетки (м) и дальность для каждого уровня детализации.
 const LODS := [
-	{"step": 1, "begin": 0.0, "end": 170.0},
-	{"step": 2, "begin": 170.0, "end": 460.0},
-	{"step": 8, "begin": 460.0, "end": 0.0},
+	{"step": 1, "begin": 0.0, "end": 220.0},
+	{"step": 2, "begin": 220.0, "end": 650.0},
+	{"step": 4, "begin": 650.0, "end": 0.0},
 ]
 ## Шаг самой грубой сетки: по нему считаются высоты на краях участков (совпадают у всех уровней).
-const EDGE_STEP := 8
+const EDGE_STEP := 4
 const FADE := 25.0
 
 @export var heightmap: Image
