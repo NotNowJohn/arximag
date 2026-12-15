@@ -101,7 +101,7 @@ void fragment() {
 	alb = mix(alb, texture(grass_albedo, uv * 0.012).rgb * 0.95, far_w * 0.7);
 	// Цвет: зеленее и живее, с крупными пятнами оттенков
 	alb *= mix(0.86, 1.1, macro2);
-	alb = mix(alb, alb * vec3(0.82, 1.05, 0.7), w_grass * (0.55 + 0.3 * macro));
+	alb = mix(alb, alb * vec3(0.72, 0.95, 0.55), w_grass * (0.75 + 0.25 * macro));
 
 	ALBEDO = alb;
 	AO = arm.r;

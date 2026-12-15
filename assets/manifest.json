@@ -25,6 +25,43 @@
         "res": "2k"
       }
     ],
-    "models": []
+    "models": [
+      {
+        "id": "shrub_02",
+        "res": "1k"
+      },
+      {
+        "id": "shrub_01",
+        "res": "1k"
+      },
+      {
+        "id": "fern_02",
+        "res": "1k"
+      },
+      {
+        "id": "grass_medium_02",
+        "res": "1k"
+      },
+      {
+        "id": "rock_moss_set_01",
+        "res": "1k"
+      },
+      {
+        "id": "boulder_01",
+        "res": "1k"
+      },
+      {
+        "id": "namaqualand_boulder_02",
+        "res": "1k"
+      },
+      {
+        "id": "dead_tree_trunk",
+        "res": "1k"
+      },
+      {
+        "id": "island_tree_02",
+        "res": "1k"
+      }
+    ]
   }
 }

@@ -6,6 +6,9 @@
 [ext_resource type="PackedScene" path="res://scenes/player/hero.tscn" id="4_hero"]
 [ext_resource type="Script" path="res://scripts/world/day_night.gd" id="5_daynight"]
 [ext_resource type="Script" path="res://scripts/ui/debug_hud.gd" id="6_hud"]
+[ext_resource type="Script" path="res://scripts/world/vegetation/vegetation.gd" id="7_veg"]
+[ext_resource type="Script" path="res://scripts/world/vegetation/grass_field.gd" id="8_grass"]
+[ext_resource type="Material" path="res://materials/grass.tres" id="9_grass_mat"]
 
 [sub_resource type="ProceduralSkyMaterial" id="sky_mat"]
 sky_top_color = Color(0.22, 0.42, 0.78, 1)
@@ -54,6 +57,16 @@ environment = NodePath("../WorldEnvironment")
 [node name="Terrain" type="Node3D" parent="."]
 script = ExtResource("2_terrain")
 material = ExtResource("3_mat")
+
+[node name="Vegetation" type="Node3D" parent="." node_paths=PackedStringArray("terrain")]
+script = ExtResource("7_veg")
+terrain = NodePath("../Terrain")
+
+[node name="Grass" type="Node3D" parent="." node_paths=PackedStringArray("terrain", "target")]
+script = ExtResource("8_grass")
+terrain = NodePath("../Terrain")
+target = NodePath("../Hero")
+material = ExtResource("9_grass_mat")
 
 [node name="Hero" parent="." instance=ExtResource("4_hero")]
 

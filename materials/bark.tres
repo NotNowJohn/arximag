@@ -1,0 +1,13 @@
+[gd_resource type="ShaderMaterial" format=3]
+
+[ext_resource type="Shader" path="res://shaders/bark.gdshader" id="sh"]
+[ext_resource type="Texture2D" path="res://assets/external/models/island_tree_02/textures/island_tree_02_diff_1k.jpg" id="a"]
+[ext_resource type="Texture2D" path="res://assets/external/models/island_tree_02/textures/island_tree_02_nor_gl_1k.jpg" id="n"]
+[ext_resource type="Texture2D" path="res://assets/external/models/island_tree_02/textures/island_tree_02_arm_1k.jpg" id="r"]
+
+[resource]
+render_priority = 0
+shader = ExtResource("sh")
+shader_parameter/albedo_tex = ExtResource("a")
+shader_parameter/normal_tex = ExtResource("n")
+shader_parameter/arm_tex = ExtResource("r")
