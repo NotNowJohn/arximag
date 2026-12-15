@@ -6,10 +6,10 @@
 
 ## Запуск готовой сборки
 
-1. GitHub → **Actions** → последний зелёный запуск **Build Linux** → внизу артефакт `arximag-linux-x86_64`.
+1. GitHub → **Releases** → «Arximag — свежая сборка» → файл `arximag-linux-x86_64.tar.gz` (качается быстро, через CDN).
 2. Распаковать и запустить:
    ```bash
-   unzip arximag-linux-x86_64.zip && tar -xzf arximag-linux-x86_64.tar.gz
+   tar -xzf arximag-linux-x86_64.tar.gz
    ./arximag.x86_64
    ```
 Нужен драйвер видеокарты с Vulkan (на NVIDIA — проприетарный драйвер, проверка: `nvidia-smi`).

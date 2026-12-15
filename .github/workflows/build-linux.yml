@@ -9,6 +9,9 @@ env:
   GODOT_VERSION: "4.8"
   GODOT_DIR: ${{ github.workspace }}/.ci-godot
 
+permissions:
+  contents: write
+
 jobs:
   build:
     name: Linux x86_64
@@ -80,3 +83,17 @@ jobs:
           name: arximag-linux-x86_64
           path: build/arximag-linux-x86_64.tar.gz
           retention-days: 14
+
+      # Быстрое скачивание: сборка выкладывается в Releases (раздаётся через CDN GitHub).
+      - name: Publish to Releases (dev)
+        if: github.event_name == 'push'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          BR="${GITHUB_REF_NAME}"
+          TAG="dev-$(echo "$BR" | tr '/' '-')"
+          gh release delete "$TAG" --yes --cleanup-tag 2>/dev/null || true
+          gh release create "$TAG" build/arximag-linux-x86_64.tar.gz \
+            --target "$GITHUB_SHA" --prerelease \
+            --title "Arximag — свежая сборка ($BR)" \
+            --notes "Автосборка коммита ${GITHUB_SHA::7}: $(git log -1 --pretty=%s)"
