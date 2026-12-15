@@ -36,6 +36,8 @@ func _run() -> void:
 	var lib := hero.anim_tree.get_animation_library("")
 	check(lib.get_animation_list().size() == AnimCatalog.ENTRIES.size(), "все анимации загружены (%d)" % lib.get_animation_list().size())
 
+	# Бегаем в сторону открытого поля (+Z): на -Z стоят стены полигона, за которые герой теперь цепляется.
+	hero.cam_rig.rotation.y = PI
 	var start := hero.global_position
 	Input.action_press("move_forward")
 	await frames(90)
@@ -69,6 +71,7 @@ func _run() -> void:
 	# Падение с высоты 8 м стоя — жёсткое приземление
 	hero.global_position = Vector3(0, 8, 14)
 	hero.velocity = Vector3.ZERO
+	hero._set_state(Hero.State.AIR)
 	await frames(120)
 	check(hero.state == Hero.State.LANDING or hero.state == Hero.State.GROUND, "после падения на земле")
 	check(hero.last_fall_speed >= hero.hard_landing_speed, "скорость падения %.1f м/с → жёсткое приземление" % hero.last_fall_speed)
@@ -76,7 +79,8 @@ func _run() -> void:
 	# Падение с разбега — кувырок
 	await frames(90)
 	hero.global_position = Vector3(0, 5, 14)
-	hero.velocity = Vector3(0, 0, -5)
+	hero.velocity = Vector3(0, 0, 5)
+	hero._set_state(Hero.State.AIR)
 	Input.action_press("move_forward")
 	var rolled := false
 	for i in 150:
