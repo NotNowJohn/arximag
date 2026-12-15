@@ -1,5 +1,5 @@
 shader_type spatial;
-render_mode cull_back, specular_schlick_ggx;
+render_mode cull_disabled, specular_schlick_ggx;
 // Вода: цвет по глубине, преломление, рябь из двух слоёв, пена у берега.
 
 uniform sampler2D DEPTH_TEXTURE : hint_depth_texture, filter_linear_mipmap;
@@ -42,7 +42,7 @@ void fragment() {
 	col = mix(col, vec3(0.85, 0.9, 0.9), foam * 0.6);
 
 	ALBEDO = col;
-	ROUGHNESS = 0.04 + foam * 0.5;
+	ROUGHNESS = 0.08 + foam * 0.5;
 	METALLIC = 0.0;
-	SPECULAR = 0.6;
+	SPECULAR = 0.5;
 }

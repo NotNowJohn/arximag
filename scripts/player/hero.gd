@@ -3,7 +3,7 @@ extends CharacterBody3D
 ## Герой: движение от третьего лица в духе AC, прыжки, падения, приземления, кувырок.
 ## Анимационный граф собирается в коде (см. _build_animation_tree), анимации — AnimCatalog.
 
-enum State { GROUND, AIR, LANDING, ROLL }
+enum State { GROUND, AIR, LANDING, ROLL, SWIM }
 
 # --- Скорости подобраны под темп анимаций Mixamo, чтобы ноги не скользили.
 @export var walk_speed := 1.5
@@ -19,6 +19,15 @@ enum State { GROUND, AIR, LANDING, ROLL }
 @export var soft_landing_speed := 6.0
 @export var hard_landing_speed := 12.0
 @export var roll_speed := 4.5
+
+# --- Вода и плавание.
+@export var water_level := 0.0
+@export var swim_speed := 2.2
+@export var swim_sprint_speed := 3.4
+## На какой глубине (м от поверхности до ступней) герой начинает плыть.
+@export var swim_depth := 1.35
+## Сколько можно «висеть» над краем, прежде чем начнётся падение (убирает дрожь на склонах).
+@export var coyote_time := 0.15
 
 # --- Камера.
 @export var mouse_sensitivity := 0.0025
@@ -47,6 +56,9 @@ var _lock_time := 0.0
 var _roll_dir := Vector3.ZERO
 var _playback: AnimationNodeStateMachinePlayback
 var _anim_state := ""
+var _coyote := 0.0
+var _underwater_fx: ColorRect
+var _base_fog_density := -1.0
 
 
 func _ready() -> void:
@@ -57,6 +69,12 @@ func _ready() -> void:
 	_build_animation_tree()
 	spring_arm.add_excluded_object(get_rid())
 	cam_rig.top_level = true
+	# Камеру сглаживаем сами в _process, физическая интерполяция ей не нужна.
+	cam_rig.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+	floor_snap_length = 0.6
+	floor_max_angle = deg_to_rad(50.0)
+	floor_constant_speed = true
+	_make_underwater_fx()
 	cam_rig.global_position = global_position + Vector3.UP * 1.6
 	cam_rig.rotation.y = visual.global_rotation.y
 	if DisplayServer.get_name() != "headless":
@@ -146,8 +164,34 @@ func _process(delta: float) -> void:
 	# Камера следует за интерполированной позицией героя — без дрожания на 240 Гц.
 	var target := get_global_transform_interpolated().origin + Vector3.UP * 1.6
 	cam_rig.global_position = cam_rig.global_position.lerp(target, 1.0 - exp(-camera_smoothing * delta))
+	_update_underwater()
 	var sprinting := state == State.GROUND and _horizontal_speed() > run_speed + 0.5
 	camera.fov = lerpf(camera.fov, sprint_fov if sprinting else base_fov, 1.0 - exp(-4.0 * delta))
+
+
+func _make_underwater_fx() -> void:
+	var layer := CanvasLayer.new()
+	layer.layer = -1
+	_underwater_fx = ColorRect.new()
+	_underwater_fx.color = Color(0.05, 0.22, 0.28, 0.45)
+	_underwater_fx.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_underwater_fx.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_underwater_fx.visible = false
+	layer.add_child(_underwater_fx)
+	add_child(layer)
+
+
+func _update_underwater() -> void:
+	var under := camera.global_position.y < water_level - 0.05
+	if _underwater_fx.visible == under:
+		return
+	_underwater_fx.visible = under
+	var env := get_world_3d().environment
+	if env == null:
+		return
+	if _base_fog_density < 0.0:
+		_base_fog_density = env.fog_density
+	env.fog_density = 0.12 if under else _base_fog_density
 
 
 func move_input() -> Vector2:
@@ -169,10 +213,20 @@ func _physics_process(delta: float) -> void:
 	match state:
 		State.GROUND:
 			_ground_move(wish, amount, delta)
+			_coyote = 0.0 if is_on_floor() else _coyote + delta
 			if input_enabled and Input.is_action_just_pressed("jump"):
 				_jump()
-			elif not is_on_floor():
+			elif _coyote > coyote_time:
 				_enter_air(false)
+		State.SWIM:
+			var sp := swim_sprint_speed if Input.is_action_pressed("sprint") and input_enabled else swim_speed
+			var target_h := wish.normalized() * sp * amount
+			velocity.x = move_toward(velocity.x, target_h.x, 6.0 * delta)
+			velocity.z = move_toward(velocity.z, target_h.z, 6.0 * delta)
+			# Плавучесть: держим ступни на глубине swim_depth под поверхностью.
+			var want_y := water_level - swim_depth
+			velocity.y = lerpf(velocity.y, (want_y - global_position.y) * 4.0, 1.0 - exp(-6.0 * delta))
+			_travel("loco")
 		State.AIR:
 			air_time += delta
 			velocity.y -= g * delta
@@ -197,14 +251,20 @@ func _physics_process(delta: float) -> void:
 			if _lock_time <= 0.0:
 				_set_state(State.GROUND)
 
-	if state != State.AIR and not is_on_floor():
+	if state != State.AIR and state != State.SWIM and not is_on_floor():
 		velocity.y -= g * delta
-	elif state != State.AIR:
+	elif state != State.AIR and state != State.SWIM:
 		velocity.y = minf(velocity.y, 0.0)
 
 	var was_air := state == State.AIR
 	move_and_slide()
-	if was_air and is_on_floor() and velocity.y <= 0.0:
+	var depth := water_level - global_position.y
+	if state != State.SWIM and depth > swim_depth:
+		_set_state(State.SWIM)
+		_travel("loco")
+	elif state == State.SWIM and depth < swim_depth - 0.25 and is_on_floor():
+		_set_state(State.GROUND)
+	elif was_air and is_on_floor() and velocity.y <= 0.0:
 		_land()
 
 	if state != State.LANDING:

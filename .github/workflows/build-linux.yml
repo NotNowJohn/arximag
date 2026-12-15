@@ -70,6 +70,9 @@ jobs:
       - name: Hero movement test
         run: godot --headless --path . -s res://tests/test_hero.gd
 
+      - name: World test (swimming, collisions, slopes)
+        run: godot --headless --path . -s res://tests/test_world.gd
+
       - name: Export
         run: |
           mkdir -p build

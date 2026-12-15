@@ -30,7 +30,7 @@ void fragment() {
 	vec3 tipc = mix(tip_color, dry_color, smoothstep(0.55, 0.8, dryness));
 	ALBEDO = mix(base_color, tipc, pow(tip, 0.8));
 	ROUGHNESS = 0.7;
-	SPECULAR = 0.3;
+	SPECULAR = 0.12;
 	BACKLIGHT = vec3(0.18, 0.24, 0.06) * tip;
 	AO = mix(0.4, 1.0, tip);
 }

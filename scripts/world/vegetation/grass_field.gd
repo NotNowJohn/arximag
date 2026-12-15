@@ -4,7 +4,7 @@ extends Node3D
 
 const TILE := 16.0
 const RANGE := 3          # плиток в каждую сторону от игрока (7×7)
-const PER_TILE := 1600
+const PER_TILE := 1400
 
 @export var terrain: WorldTerrain
 @export var target: Node3D
@@ -83,20 +83,20 @@ func _make_tile(k: Vector2i) -> MultiMeshInstance3D:
 	return mmi
 
 
-## Пучок из 12 травинок по 3 сегмента. COLOR.r — высота вдоль травинки, COLOR.a — ветер.
+## Пучок из 7 травинок по 2 сегмента. COLOR.r — высота вдоль травинки, COLOR.a — ветер.
 func _build_clump() -> ArrayMesh:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 11
-	for b in 12:
+	for b in 7:
 		var a := rng.randf() * TAU
 		var root := Vector3(cos(a), 0, sin(a)) * rng.randf_range(0.0, 0.16)
 		var face := Vector3(cos(a + PI * 0.5), 0, sin(a + PI * 0.5))
 		var lean := Vector3(cos(a), 0, sin(a)) * rng.randf_range(0.05, 0.22)
 		var height := rng.randf_range(0.22, 0.5)
-		var width := rng.randf_range(0.01, 0.02)
-		var segs := 3
+		var width := rng.randf_range(0.012, 0.024)
+		var segs := 2
 		var prev_l := root - face * width
 		var prev_r := root + face * width
 		for s in range(1, segs + 1):

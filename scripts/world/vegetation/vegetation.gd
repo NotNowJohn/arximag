@@ -165,6 +165,42 @@ func _populate_chunk(ci: int, cj: int, n: int) -> void:
 
 	for id: String in buckets:
 		_emit(id, buckets[id], center)
+	_build_colliders(buckets, center)
+
+
+## Коллизии участка: стволы — цилиндры, камни и брёвна — коробки по габаритам модели.
+const SOLID := ["rock_moss_set_01", "boulder_01", "namaqualand_boulder_02", "dead_tree_trunk"]
+
+func _build_colliders(buckets: Dictionary, center: Vector3) -> void:
+	var body := StaticBody3D.new()
+	var count := 0
+	for id: String in buckets:
+		var is_tree := (id.begins_with("broad") or id.begins_with("conifer")) and not id.ends_with("_far")
+		if not is_tree and not id in SOLID:
+			continue
+		var aabb: AABB = (_types[id]["mesh"] as Mesh).get_aabb()
+		for xf: Transform3D in buckets[id]:
+			var s := xf.basis.get_scale().x
+			var cs := CollisionShape3D.new()
+			if is_tree:
+				var cyl := CylinderShape3D.new()
+				cyl.radius = 0.28 * s
+				cyl.height = 5.0 * s
+				cs.shape = cyl
+				cs.position = xf.origin - center + Vector3(0, cyl.height * 0.5, 0)
+			else:
+				var box := BoxShape3D.new()
+				box.size = aabb.size * s * 0.85
+				cs.shape = box
+				var b := xf.basis.orthonormalized()
+				cs.transform = Transform3D(b, xf.origin - center + b * (aabb.get_center() * s))
+			body.add_child(cs)
+			count += 1
+	if count == 0:
+		body.free()
+		return
+	body.position = center
+	add_child(body)
 
 
 ## Пригодна ли точка: возвращает высоту, уклон и нормаль, либо {} если нельзя.
@@ -211,7 +247,7 @@ func _emit(id: String, xfs: Array, center: Vector3) -> void:
 		var far := id.ends_with("_far")
 		mmi.visibility_range_begin = tree_near if far else 0.0
 		mmi.visibility_range_end = tree_far if far else tree_near
-		mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+		mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF if far else GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 	elif id in ["fern_02", "shrub_02"]:
 		mmi.visibility_range_end = small_far
 		mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
