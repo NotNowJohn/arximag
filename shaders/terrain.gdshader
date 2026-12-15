@@ -62,31 +62,57 @@ void fragment() {
 	w_ground *= (1.0 - w_rock);
 	float w_grass = max(0.0, 1.0 - w_rock - w_sand - w_ground);
 
-	// Плоские слои
+	// Плоские слои: выборки только для слоёв с заметным весом (обычно 1–2 из 4).
+	// Двойная выборка против повторов — только для цвета.
 	vec2 g_uv = uv * grass_scale;
 	vec2 d_uv = uv * ground_scale;
 	vec2 s_uv = uv * sand_scale;
-	vec3 alb = sample2(grass_albedo, g_uv).rgb * w_grass
-		+ sample2(ground_albedo, d_uv).rgb * w_ground
-		+ sample2(sand_albedo, s_uv).rgb * w_sand;
-	vec3 arm = sample2(grass_arm, g_uv).rgb * w_grass
-		+ sample2(ground_arm, d_uv).rgb * w_ground
-		+ sample2(sand_arm, s_uv).rgb * w_sand;
-	// Нормали слоёв в касательном пространстве плоскости XZ (u = X, v = Z)
-	vec3 t_flat = unpack_n(sample2(grass_normal, g_uv)) * w_grass
-		+ unpack_n(sample2(ground_normal, d_uv)) * w_ground
-		+ unpack_n(sample2(sand_normal, s_uv)) * w_sand;
+	vec3 alb = vec3(0.0);
+	vec3 arm = vec3(0.0);
+	vec3 t_flat = vec3(0.0);
+	if (w_grass > 0.01) {
+		alb += sample2(grass_albedo, g_uv).rgb * w_grass;
+		arm += texture(grass_arm, g_uv).rgb * w_grass;
+		t_flat += unpack_n(texture(grass_normal, g_uv)) * w_grass;
+	}
+	if (w_ground > 0.01) {
+		alb += sample2(ground_albedo, d_uv).rgb * w_ground;
+		arm += texture(ground_arm, d_uv).rgb * w_ground;
+		t_flat += unpack_n(texture(ground_normal, d_uv)) * w_ground;
+	}
+	if (w_sand > 0.01) {
+		alb += sample2(sand_albedo, s_uv).rgb * w_sand;
+		arm += texture(sand_arm, s_uv).rgb * w_sand;
+		t_flat += unpack_n(texture(sand_normal, s_uv)) * w_sand;
+	}
 
-	// Скала triplanar
-	vec3 bw = pow(abs(wnorm), vec3(4.0));
-	bw /= max(bw.x + bw.y + bw.z, 1e-4);
-	vec3 rp = wpos * rock_scale;
-	vec3 r_alb = texture(rock_albedo, rp.zy).rgb * bw.x + texture(rock_albedo, rp.xz).rgb * bw.y + texture(rock_albedo, rp.xy).rgb * bw.z;
-	vec3 r_arm = texture(rock_arm, rp.zy).rgb * bw.x + texture(rock_arm, rp.xz).rgb * bw.y + texture(rock_arm, rp.xy).rgb * bw.z;
-	vec3 tx = unpack_n(texture(rock_normal, rp.zy));
-	vec3 ty = unpack_n(texture(rock_normal, rp.xz));
-	vec3 tz = unpack_n(texture(rock_normal, rp.xy));
-	vec3 r_off = vec3(0.0, tx.y, tx.x) * bw.x + vec3(ty.x, 0.0, ty.y) * bw.y + vec3(tz.x, tz.y, 0.0) * bw.z;
+	// Скала triplanar — только где она есть; проекции с малым весом пропускаем.
+	vec3 r_alb = vec3(0.0);
+	vec3 r_arm = vec3(0.0);
+	vec3 r_off = vec3(0.0);
+	if (w_rock > 0.01) {
+		vec3 bw = pow(abs(wnorm), vec3(4.0));
+		bw /= max(bw.x + bw.y + bw.z, 1e-4);
+		vec3 rp = wpos * rock_scale;
+		if (bw.x > 0.02) {
+			r_alb += texture(rock_albedo, rp.zy).rgb * bw.x;
+			r_arm += texture(rock_arm, rp.zy).rgb * bw.x;
+			vec3 tx = unpack_n(texture(rock_normal, rp.zy));
+			r_off += vec3(0.0, tx.y, tx.x) * bw.x;
+		}
+		if (bw.y > 0.02) {
+			r_alb += texture(rock_albedo, rp.xz).rgb * bw.y;
+			r_arm += texture(rock_arm, rp.xz).rgb * bw.y;
+			vec3 ty = unpack_n(texture(rock_normal, rp.xz));
+			r_off += vec3(ty.x, 0.0, ty.y) * bw.y;
+		}
+		if (bw.z > 0.02) {
+			r_alb += texture(rock_albedo, rp.xy).rgb * bw.z;
+			r_arm += texture(rock_arm, rp.xy).rgb * bw.z;
+			vec3 tz = unpack_n(texture(rock_normal, rp.xy));
+			r_off += vec3(tz.x, tz.y, 0.0) * bw.z;
+		}
+	}
 
 	alb += r_alb * w_rock;
 	arm += r_arm * w_rock;
@@ -101,7 +127,9 @@ void fragment() {
 	// Дальний план: крупная выборка травы гасит «клетку» повторов
 	float dist = length(wpos - CAMERA_POSITION_WORLD);
 	float far_w = smoothstep(40.0, 160.0, dist) * w_grass;
-	alb = mix(alb, texture(grass_albedo, uv * 0.012).rgb * 0.95, far_w * 0.7);
+	if (far_w > 0.01) {
+		alb = mix(alb, texture(grass_albedo, uv * 0.012).rgb * 0.95, far_w * 0.7);
+	}
 	// Цвет: зеленее и живее, с крупными пятнами оттенков
 	alb *= mix(0.86, 1.1, macro2);
 	alb = mix(alb, alb * vec3(0.72, 0.95, 0.55), w_grass * (0.75 + 0.25 * macro));
